@@ -1,0 +1,291 @@
+{
+  "hook_restore_after_exception": true,
+  "trace_on_off_max_abs": {
+    "dataset": "lolv2_real",
+    "id": "00223",
+    "max_abs": 0.0,
+    "dtype": "float32",
+    "tol": 0.0001,
+    "pass": true
+  },
+  "gainoff_direct_max_abs": [
+    {
+      "dataset": "lolv2_real",
+      "id": "00223",
+      "max_abs": 2.384185791015625e-07,
+      "tol": 0.0001,
+      "pass": true,
+      "note": "enable_lightup=False still evaluates the gain module, then sets base=low"
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00265",
+      "max_abs": 3.5762786865234375e-07,
+      "tol": 0.0001,
+      "pass": true,
+      "note": "enable_lightup=False still evaluates the gain module, then sets base=low"
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00308",
+      "max_abs": 2.384185791015625e-07,
+      "tol": 0.0001,
+      "pass": true,
+      "note": "enable_lightup=False still evaluates the gain module, then sets base=low"
+    },
+    {
+      "dataset": "data1_huawei",
+      "id": "00743",
+      "max_abs": 4.172325134277344e-07,
+      "tol": 0.0001,
+      "pass": true,
+      "note": "enable_lightup=False still evaluates the gain module, then sets base=low"
+    },
+    {
+      "dataset": "data1_nikon",
+      "id": "1802",
+      "max_abs": 5.811452865600586e-07,
+      "tol": 0.0001,
+      "pass": true,
+      "note": "enable_lightup=False still evaluates the gain module, then sets base=low"
+    }
+  ],
+  "recon": [
+    {
+      "dataset": "lolv2_real",
+      "id": "00223",
+      "blend_max_abs": 2.0322004190553855e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.128789182709312e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00265",
+      "blend_max_abs": 2.418686155802874e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.506493588239067e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00308",
+      "blend_max_abs": 1.6288710225076386e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 1.6546081782475852e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00165",
+      "blend_max_abs": 2.1146114392855964e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.1146114392855964e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00505",
+      "blend_max_abs": 2.713717819347039e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.715808504749617e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00141",
+      "blend_max_abs": 3.000922228491021e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 3.009216515970081e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00647",
+      "blend_max_abs": 1.6500197064228672e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 1.6707696048889886e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00195",
+      "blend_max_abs": 2.1548513151614657e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.1956542761714104e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00561",
+      "blend_max_abs": 1.7374603811237677e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 1.7374603822339907e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00070",
+      "blend_max_abs": 1.9209982871082332e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 1.8890994257780847e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00215",
+      "blend_max_abs": 2.152977831570979e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.1463355415196617e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "lolv2_real",
+      "id": "00579",
+      "blend_max_abs": 2.1736845989828169e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.4593971859054875e-07,
+      "weight_min": 0.9999999403953552,
+      "n_tiles_captured": 8,
+      "n_spans": 8,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_huawei",
+      "id": "00743",
+      "blend_max_abs": 3.958252299263165e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 3.7039794076321186e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_huawei",
+      "id": "01933",
+      "blend_max_abs": 3.185323043108923e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 3.3302270074919704e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_huawei",
+      "id": "00199",
+      "blend_max_abs": 2.441170333655762e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.442438553629245e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_huawei",
+      "id": "00700",
+      "blend_max_abs": 2.549047073419075e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.763001387684483e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_nikon",
+      "id": "1802",
+      "blend_max_abs": 4.921063445628704e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 5.186114431232625e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_nikon",
+      "id": "1019",
+      "blend_max_abs": 2.109253849358339e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.149920619309853e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_nikon",
+      "id": "1842",
+      "blend_max_abs": 1.7562937293380543e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 1.8478739205463057e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    },
+    {
+      "dataset": "data1_nikon",
+      "id": "1356",
+      "blend_max_abs": 2.1686224127570597e-07,
+      "add_max_abs": 0.0,
+      "full_add_max_abs": 2.675630486059788e-07,
+      "weight_min": 0.9999998807325028,
+      "n_tiles_captured": 24,
+      "n_spans": 24,
+      "rc_interior_max_abs": 0.0
+    }
+  ],
+  "state_sha256_lolv2_real": {
+    "before": "2acf969952eba08a58dd1ca88c2300ffd07cb5229fa692035e6ca422718a3f0c",
+    "after": "2acf969952eba08a58dd1ca88c2300ffd07cb5229fa692035e6ca422718a3f0c",
+    "same": true
+  },
+  "state_sha256_data1_huawei": {
+    "before": "76d1d55cf3a6bebd921913a16de8bfec95297c2233ad2ba53adbf129e324b283",
+    "after": "76d1d55cf3a6bebd921913a16de8bfec95297c2233ad2ba53adbf129e324b283",
+    "same": true
+  },
+  "state_sha256_data1_nikon": {
+    "before": "afa9978c7b1377e0860b37749bdc5e7de562b4bf9c154dd6ad7617be0beca37f",
+    "after": "afa9978c7b1377e0860b37749bdc5e7de562b4bf9c154dd6ad7617be0beca37f",
+    "same": true
+  },
+  "original_files_unchanged": true
+}

@@ -1,0 +1,7 @@
+best_epoch,dataset,edge_mag_ratio_vs_gt,epoch,id,note,psnr,ssim,status,variant
+100,lolv2_real,,100,00223,v1 gain head and matcher differ from v2; not a top-k attribution,20.87401040046651,0.7804459046977869,ok,csfi_lfca_v1
+100,lolv2_real,0.8224532869898249,100,00265,v1 gain head and matcher differ from v2; not a top-k attribution,23.119665760022485,0.836016762316503,ok,csfi_lfca_v1
+92,data1_huawei,0.41414940080352586,92,00743,v1 gain head and matcher differ from v2; not a top-k attribution,19.71350352164882,0.518409547102932,ok,csfi_lfca_v1
+92,data1_huawei,0.16580443392140148,92,01933,v1 gain head and matcher differ from v2; not a top-k attribution,15.417689999411682,0.6449212621815156,ok,csfi_lfca_v1
+79,data1_nikon,0.11734643409549587,79,1802,v1 gain head and matcher differ from v2; not a top-k attribution,12.070863224807301,0.5342798666142584,ok,csfi_lfca_v1
+79,data1_nikon,0.3629573473343637,79,1019,v1 gain head and matcher differ from v2; not a top-k attribution,22.735216897437933,0.6354509569193801,ok,csfi_lfca_v1

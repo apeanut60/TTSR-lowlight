@@ -1,0 +1,4560 @@
+[
+  {
+    "dataset": "lolv2_real",
+    "id": "00223",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 168,
+          "x0": 104,
+          "y1": 232,
+          "x1": 168,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.29683983409764064,
+          "mean_mag": 0.028305639023032646,
+          "peak_mag": 0.1564450366931883,
+          "variance": 0.03625662129843858,
+          "kind": "edge",
+          "status": "failed",
+          "reason": "no window with cons>=0.55 and peak_mag>=0.040; closest cons=0.297 peak=0.1564 mean=0.0283"
+        },
+        {
+          "y0": 200,
+          "x0": 168,
+          "y1": 264,
+          "x1": 232,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.08996321823789374,
+          "mean_mag": 0.034164052588624365,
+          "peak_mag": 0.17922117711001948,
+          "variance": 0.03474054761074176,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 50,
+              "qx": 42,
+              "cy": 202,
+              "cx": 170,
+              "query_i": 0
+            },
+            {
+              "qy": 52,
+              "qx": 46,
+              "cy": 210,
+              "cx": 186,
+              "query_i": 1
+            },
+            {
+              "qy": 54,
+              "qx": 51,
+              "cy": 218,
+              "cx": 206,
+              "query_i": 2
+            },
+            {
+              "qy": 56,
+              "qx": 55,
+              "cy": 226,
+              "cx": 222,
+              "query_i": 3
+            },
+            {
+              "qy": 59,
+              "qx": 44,
+              "cy": 238,
+              "cx": 178,
+              "query_i": 4
+            },
+            {
+              "qy": 61,
+              "qx": 48,
+              "cy": 246,
+              "cx": 194,
+              "query_i": 5
+            },
+            {
+              "qy": 63,
+              "qx": 53,
+              "cy": 254,
+              "cx": 214,
+              "query_i": 6
+            },
+            {
+              "qy": 65,
+              "qx": 57,
+              "cy": 262,
+              "cx": 230,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 328,
+          "x0": 456,
+          "y1": 392,
+          "x1": 520,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.11315387760670033,
+          "mean_mag": 0.0031815625984051724,
+          "peak_mag": 0.006841514522300905,
+          "variance": 0.00010172573561472856,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 114,
+              "cy": 330,
+              "cx": 458,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 118,
+              "cy": 338,
+              "cx": 474,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 123,
+              "cy": 346,
+              "cx": 494,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 127,
+              "cy": 354,
+              "cx": 510,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 116,
+              "cy": 366,
+              "cx": 466,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 120,
+              "cy": 374,
+              "cx": 482,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 125,
+              "cy": 382,
+              "cx": 502,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 129,
+              "cy": 390,
+              "cx": 518,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00265",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 72,
+          "x0": 328,
+          "y1": 136,
+          "x1": 392,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.5769627171090259,
+          "mean_mag": 0.012109764702834407,
+          "peak_mag": 0.09279869050916627,
+          "variance": 0.031171077608473454,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 18,
+              "qx": 82,
+              "cy": 74,
+              "cx": 330,
+              "query_i": 0
+            },
+            {
+              "qy": 20,
+              "qx": 86,
+              "cy": 82,
+              "cx": 346,
+              "query_i": 1
+            },
+            {
+              "qy": 22,
+              "qx": 91,
+              "cy": 90,
+              "cx": 366,
+              "query_i": 2
+            },
+            {
+              "qy": 24,
+              "qx": 95,
+              "cy": 98,
+              "cx": 382,
+              "query_i": 3
+            },
+            {
+              "qy": 27,
+              "qx": 84,
+              "cy": 110,
+              "cx": 338,
+              "query_i": 4
+            },
+            {
+              "qy": 29,
+              "qx": 88,
+              "cy": 118,
+              "cx": 354,
+              "query_i": 5
+            },
+            {
+              "qy": 31,
+              "qx": 93,
+              "cy": 126,
+              "cx": 374,
+              "query_i": 6
+            },
+            {
+              "qy": 33,
+              "qx": 97,
+              "cy": 134,
+              "cx": 390,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 72,
+          "x0": 264,
+          "y1": 136,
+          "x1": 328,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.2432720549767358,
+          "mean_mag": 0.02797637534722006,
+          "peak_mag": 0.1503144971148209,
+          "variance": 0.07884474762522936,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 18,
+              "qx": 66,
+              "cy": 74,
+              "cx": 266,
+              "query_i": 0
+            },
+            {
+              "qy": 20,
+              "qx": 70,
+              "cy": 82,
+              "cx": 282,
+              "query_i": 1
+            },
+            {
+              "qy": 22,
+              "qx": 75,
+              "cy": 90,
+              "cx": 302,
+              "query_i": 2
+            },
+            {
+              "qy": 24,
+              "qx": 79,
+              "cy": 98,
+              "cx": 318,
+              "query_i": 3
+            },
+            {
+              "qy": 27,
+              "qx": 68,
+              "cy": 110,
+              "cx": 274,
+              "query_i": 4
+            },
+            {
+              "qy": 29,
+              "qx": 72,
+              "cy": 118,
+              "cx": 290,
+              "query_i": 5
+            },
+            {
+              "qy": 31,
+              "qx": 77,
+              "cy": 126,
+              "cx": 310,
+              "query_i": 6
+            },
+            {
+              "qy": 33,
+              "qx": 81,
+              "cy": 134,
+              "cx": 326,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 104,
+          "x0": 360,
+          "y1": 168,
+          "x1": 424,
+          "valid_frac": 0.8203125,
+          "consistency": 0.12945255052273907,
+          "mean_mag": 0.002777011630407295,
+          "peak_mag": 0.006230741506889749,
+          "variance": 0.00011654483511725649,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 90,
+              "cy": 106,
+              "cx": 362,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 94,
+              "cy": 114,
+              "cx": 378,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 99,
+              "cy": 122,
+              "cx": 398,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 103,
+              "cy": 130,
+              "cx": 414,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 92,
+              "cy": 142,
+              "cx": 370,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 96,
+              "cy": 150,
+              "cx": 386,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 101,
+              "cy": 158,
+              "cx": 406,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 105,
+              "cy": 166,
+              "cx": 422,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00308",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 328,
+          "x0": 264,
+          "y1": 392,
+          "x1": 328,
+          "valid_frac": 0.8203125,
+          "consistency": 0.9820256418959615,
+          "mean_mag": 0.009735280251779438,
+          "peak_mag": 0.08312159351666307,
+          "variance": 0.044904377869213745,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 66,
+              "cy": 330,
+              "cx": 266,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 70,
+              "cy": 338,
+              "cx": 282,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 75,
+              "cy": 346,
+              "cx": 302,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 79,
+              "cy": 354,
+              "cx": 318,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 68,
+              "cy": 366,
+              "cx": 274,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 72,
+              "cy": 374,
+              "cx": 290,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 77,
+              "cy": 382,
+              "cx": 310,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 81,
+              "cy": 390,
+              "cx": 326,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 264,
+          "x0": 360,
+          "y1": 328,
+          "x1": 424,
+          "valid_frac": 0.79541015625,
+          "consistency": 0.026892034382675407,
+          "mean_mag": 0.06002659958569288,
+          "peak_mag": 0.2070497365060178,
+          "variance": 0.036421246120123645,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 66,
+              "qx": 90,
+              "cy": 266,
+              "cx": 362,
+              "query_i": 0
+            },
+            {
+              "qy": 68,
+              "qx": 94,
+              "cy": 274,
+              "cx": 378,
+              "query_i": 1
+            },
+            {
+              "qy": 70,
+              "qx": 99,
+              "cy": 282,
+              "cx": 398,
+              "query_i": 2
+            },
+            {
+              "qy": 72,
+              "qx": 103,
+              "cy": 290,
+              "cx": 414,
+              "query_i": 3
+            },
+            {
+              "qy": 75,
+              "qx": 92,
+              "cy": 302,
+              "cx": 370,
+              "query_i": 4
+            },
+            {
+              "qy": 77,
+              "qx": 96,
+              "cy": 310,
+              "cx": 386,
+              "query_i": 5
+            },
+            {
+              "qy": 79,
+              "qx": 101,
+              "cy": 318,
+              "cx": 406,
+              "query_i": 6
+            },
+            {
+              "qy": 81,
+              "qx": 105,
+              "cy": 326,
+              "cx": 422,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 72,
+          "x0": 264,
+          "y1": 136,
+          "x1": 328,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.16658359334434286,
+          "mean_mag": 0.0007818945246684,
+          "peak_mag": 0.0015822994364162084,
+          "variance": 1.4069506662618045e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 18,
+              "qx": 66,
+              "cy": 74,
+              "cx": 266,
+              "query_i": 0
+            },
+            {
+              "qy": 20,
+              "qx": 70,
+              "cy": 82,
+              "cx": 282,
+              "query_i": 1
+            },
+            {
+              "qy": 22,
+              "qx": 75,
+              "cy": 90,
+              "cx": 302,
+              "query_i": 2
+            },
+            {
+              "qy": 24,
+              "qx": 79,
+              "cy": 98,
+              "cx": 318,
+              "query_i": 3
+            },
+            {
+              "qy": 27,
+              "qx": 68,
+              "cy": 110,
+              "cx": 274,
+              "query_i": 4
+            },
+            {
+              "qy": 29,
+              "qx": 72,
+              "cy": 118,
+              "cx": 290,
+              "query_i": 5
+            },
+            {
+              "qy": 31,
+              "qx": 77,
+              "cy": 126,
+              "cx": 310,
+              "query_i": 6
+            },
+            {
+              "qy": 33,
+              "qx": 81,
+              "cy": 134,
+              "cx": 326,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00165",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 136,
+          "x0": 392,
+          "y1": 200,
+          "x1": 456,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.5670096969591847,
+          "mean_mag": 0.021240629811168605,
+          "peak_mag": 0.0809613593710189,
+          "variance": 0.10133267984205227,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 34,
+              "qx": 98,
+              "cy": 138,
+              "cx": 394,
+              "query_i": 0
+            },
+            {
+              "qy": 36,
+              "qx": 102,
+              "cy": 146,
+              "cx": 410,
+              "query_i": 1
+            },
+            {
+              "qy": 38,
+              "qx": 107,
+              "cy": 154,
+              "cx": 430,
+              "query_i": 2
+            },
+            {
+              "qy": 40,
+              "qx": 111,
+              "cy": 162,
+              "cx": 446,
+              "query_i": 3
+            },
+            {
+              "qy": 43,
+              "qx": 100,
+              "cy": 174,
+              "cx": 402,
+              "query_i": 4
+            },
+            {
+              "qy": 45,
+              "qx": 104,
+              "cy": 182,
+              "cx": 418,
+              "query_i": 5
+            },
+            {
+              "qy": 47,
+              "qx": 109,
+              "cy": 190,
+              "cx": 438,
+              "query_i": 6
+            },
+            {
+              "qy": 49,
+              "qx": 113,
+              "cy": 198,
+              "cx": 454,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 136,
+          "x0": 232,
+          "y1": 200,
+          "x1": 296,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.4283132493392041,
+          "mean_mag": 0.022032937136018126,
+          "peak_mag": 0.12558786340173106,
+          "variance": 0.07083292425608183,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 34,
+              "qx": 58,
+              "cy": 138,
+              "cx": 234,
+              "query_i": 0
+            },
+            {
+              "qy": 36,
+              "qx": 62,
+              "cy": 146,
+              "cx": 250,
+              "query_i": 1
+            },
+            {
+              "qy": 38,
+              "qx": 67,
+              "cy": 154,
+              "cx": 270,
+              "query_i": 2
+            },
+            {
+              "qy": 40,
+              "qx": 71,
+              "cy": 162,
+              "cx": 286,
+              "query_i": 3
+            },
+            {
+              "qy": 43,
+              "qx": 60,
+              "cy": 174,
+              "cx": 242,
+              "query_i": 4
+            },
+            {
+              "qy": 45,
+              "qx": 64,
+              "cy": 182,
+              "cx": 258,
+              "query_i": 5
+            },
+            {
+              "qy": 47,
+              "qx": 69,
+              "cy": 190,
+              "cx": 278,
+              "query_i": 6
+            },
+            {
+              "qy": 49,
+              "qx": 73,
+              "cy": 198,
+              "cx": 294,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 328,
+          "x0": 296,
+          "y1": 392,
+          "x1": 360,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.05712582790354632,
+          "mean_mag": 0.004761749727904182,
+          "peak_mag": 0.013582808584728845,
+          "variance": 0.0004068595237484807,
+          "kind": "flat",
+          "status": "failed",
+          "reason": "least-varied window var=4.069e-04 mag=0.0048 is not flat by the gate"
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00505",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 104,
+          "x0": 168,
+          "y1": 168,
+          "x1": 232,
+          "valid_frac": 0.818115234375,
+          "consistency": 0.552179082268643,
+          "mean_mag": 0.022446936803228117,
+          "peak_mag": 0.15280962865742592,
+          "variance": 0.08190895069631465,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 42,
+              "cy": 106,
+              "cx": 170,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 46,
+              "cy": 114,
+              "cx": 186,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 51,
+              "cy": 122,
+              "cx": 206,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 55,
+              "cy": 130,
+              "cx": 222,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 44,
+              "cy": 142,
+              "cx": 178,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 48,
+              "cy": 150,
+              "cx": 194,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 53,
+              "cy": 158,
+              "cx": 214,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 57,
+              "cy": 166,
+              "cx": 230,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 232,
+          "x0": 232,
+          "y1": 296,
+          "x1": 296,
+          "valid_frac": 0.5361328125,
+          "consistency": 0.18373176329856902,
+          "mean_mag": 0.0542979980679507,
+          "peak_mag": 0.281032822606726,
+          "variance": 0.09985381355344661,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 58,
+              "qx": 58,
+              "cy": 234,
+              "cx": 234,
+              "query_i": 0
+            },
+            {
+              "qy": 60,
+              "qx": 62,
+              "cy": 242,
+              "cx": 250,
+              "query_i": 1
+            },
+            {
+              "qy": 62,
+              "qx": 67,
+              "cy": 250,
+              "cx": 270,
+              "query_i": 2
+            },
+            {
+              "qy": 64,
+              "qx": 71,
+              "cy": 258,
+              "cx": 286,
+              "query_i": 3
+            },
+            {
+              "qy": 67,
+              "qx": 60,
+              "cy": 270,
+              "cx": 242,
+              "query_i": 4
+            },
+            {
+              "qy": 69,
+              "qx": 64,
+              "cy": 278,
+              "cx": 258,
+              "query_i": 5
+            },
+            {
+              "qy": 71,
+              "qx": 69,
+              "cy": 286,
+              "cx": 278,
+              "query_i": 6
+            },
+            {
+              "qy": 73,
+              "qx": 73,
+              "cy": 294,
+              "cx": 294,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 40,
+          "x0": 40,
+          "y1": 104,
+          "x1": 104,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.18781724201404448,
+          "mean_mag": 0.0014631260913254083,
+          "peak_mag": 0.002985294053071735,
+          "variance": 3.99419709128261e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 10,
+              "qx": 10,
+              "cy": 42,
+              "cx": 42,
+              "query_i": 0
+            },
+            {
+              "qy": 12,
+              "qx": 14,
+              "cy": 50,
+              "cx": 58,
+              "query_i": 1
+            },
+            {
+              "qy": 14,
+              "qx": 19,
+              "cy": 58,
+              "cx": 78,
+              "query_i": 2
+            },
+            {
+              "qy": 16,
+              "qx": 23,
+              "cy": 66,
+              "cx": 94,
+              "query_i": 3
+            },
+            {
+              "qy": 19,
+              "qx": 12,
+              "cy": 78,
+              "cx": 50,
+              "query_i": 4
+            },
+            {
+              "qy": 21,
+              "qx": 16,
+              "cy": 86,
+              "cx": 66,
+              "query_i": 5
+            },
+            {
+              "qy": 23,
+              "qx": 21,
+              "cy": 94,
+              "cx": 86,
+              "query_i": 6
+            },
+            {
+              "qy": 25,
+              "qx": 25,
+              "cy": 102,
+              "cx": 102,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00141",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 168,
+          "x0": 360,
+          "y1": 232,
+          "x1": 424,
+          "valid_frac": 0.635498046875,
+          "consistency": 0.5611907383376944,
+          "mean_mag": 0.008226117811437395,
+          "peak_mag": 0.04514080514354736,
+          "variance": 0.014810238801902628,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 42,
+              "qx": 90,
+              "cy": 170,
+              "cx": 362,
+              "query_i": 0
+            },
+            {
+              "qy": 44,
+              "qx": 94,
+              "cy": 178,
+              "cx": 378,
+              "query_i": 1
+            },
+            {
+              "qy": 46,
+              "qx": 99,
+              "cy": 186,
+              "cx": 398,
+              "query_i": 2
+            },
+            {
+              "qy": 48,
+              "qx": 103,
+              "cy": 194,
+              "cx": 414,
+              "query_i": 3
+            },
+            {
+              "qy": 51,
+              "qx": 92,
+              "cy": 206,
+              "cx": 370,
+              "query_i": 4
+            },
+            {
+              "qy": 53,
+              "qx": 96,
+              "cy": 214,
+              "cx": 386,
+              "query_i": 5
+            },
+            {
+              "qy": 55,
+              "qx": 101,
+              "cy": 222,
+              "cx": 406,
+              "query_i": 6
+            },
+            {
+              "qy": 57,
+              "qx": 105,
+              "cy": 230,
+              "cx": 422,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 104,
+          "x0": 488,
+          "y1": 168,
+          "x1": 552,
+          "valid_frac": 0.620361328125,
+          "consistency": 0.2928609679408485,
+          "mean_mag": 0.007899456873728032,
+          "peak_mag": 0.051743675614041015,
+          "variance": 0.010345773409959376,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 122,
+              "cy": 106,
+              "cx": 490,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 126,
+              "cy": 114,
+              "cx": 506,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 131,
+              "cy": 122,
+              "cx": 526,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 135,
+              "cy": 130,
+              "cx": 542,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 124,
+              "cy": 142,
+              "cx": 498,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 128,
+              "cy": 150,
+              "cx": 514,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 133,
+              "cy": 158,
+              "cx": 534,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 137,
+              "cy": 166,
+              "cx": 550,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 40,
+          "x0": 72,
+          "y1": 104,
+          "x1": 136,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.01614982901236943,
+          "mean_mag": 0.0010529173721783136,
+          "peak_mag": 0.002126623928555502,
+          "variance": 3.842392875402091e-06,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 10,
+              "qx": 18,
+              "cy": 42,
+              "cx": 74,
+              "query_i": 0
+            },
+            {
+              "qy": 12,
+              "qx": 22,
+              "cy": 50,
+              "cx": 90,
+              "query_i": 1
+            },
+            {
+              "qy": 14,
+              "qx": 27,
+              "cy": 58,
+              "cx": 110,
+              "query_i": 2
+            },
+            {
+              "qy": 16,
+              "qx": 31,
+              "cy": 66,
+              "cx": 126,
+              "query_i": 3
+            },
+            {
+              "qy": 19,
+              "qx": 20,
+              "cy": 78,
+              "cx": 82,
+              "query_i": 4
+            },
+            {
+              "qy": 21,
+              "qx": 24,
+              "cy": 86,
+              "cx": 98,
+              "query_i": 5
+            },
+            {
+              "qy": 23,
+              "qx": 29,
+              "cy": 94,
+              "cx": 118,
+              "query_i": 6
+            },
+            {
+              "qy": 25,
+              "qx": 33,
+              "cy": 102,
+              "cx": 134,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00647",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 72,
+          "x0": 104,
+          "y1": 136,
+          "x1": 168,
+          "valid_frac": 0.8125,
+          "consistency": 0.35801026756496857,
+          "mean_mag": 0.0127820132146462,
+          "peak_mag": 0.07608563743307743,
+          "variance": 0.015934467747279125,
+          "kind": "edge",
+          "status": "failed",
+          "reason": "no window with cons>=0.55 and peak_mag>=0.040; closest cons=0.358 peak=0.0761 mean=0.0128"
+        },
+        {
+          "y0": 168,
+          "x0": 104,
+          "y1": 232,
+          "x1": 168,
+          "valid_frac": 0.772216796875,
+          "consistency": 0.13102308132461118,
+          "mean_mag": 0.04650760250048218,
+          "peak_mag": 0.1095353277996756,
+          "variance": 0.03875155886829666,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 42,
+              "qx": 26,
+              "cy": 170,
+              "cx": 106,
+              "query_i": 0
+            },
+            {
+              "qy": 44,
+              "qx": 30,
+              "cy": 178,
+              "cx": 122,
+              "query_i": 1
+            },
+            {
+              "qy": 46,
+              "qx": 35,
+              "cy": 186,
+              "cx": 142,
+              "query_i": 2
+            },
+            {
+              "qy": 48,
+              "qx": 39,
+              "cy": 194,
+              "cx": 158,
+              "query_i": 3
+            },
+            {
+              "qy": 51,
+              "qx": 28,
+              "cy": 206,
+              "cx": 114,
+              "query_i": 4
+            },
+            {
+              "qy": 53,
+              "qx": 32,
+              "cy": 214,
+              "cx": 130,
+              "query_i": 5
+            },
+            {
+              "qy": 55,
+              "qx": 37,
+              "cy": 222,
+              "cx": 150,
+              "query_i": 6
+            },
+            {
+              "qy": 57,
+              "qx": 41,
+              "cy": 230,
+              "cx": 166,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 104,
+          "x0": 200,
+          "y1": 168,
+          "x1": 264,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.09358813003963526,
+          "mean_mag": 0.002384019200466393,
+          "peak_mag": 0.006661571517360701,
+          "variance": 0.00011369569962926449,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 50,
+              "cy": 106,
+              "cx": 202,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 54,
+              "cy": 114,
+              "cx": 218,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 59,
+              "cy": 122,
+              "cx": 238,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 63,
+              "cy": 130,
+              "cx": 254,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 52,
+              "cy": 142,
+              "cx": 210,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 56,
+              "cy": 150,
+              "cx": 226,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 61,
+              "cy": 158,
+              "cx": 246,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 65,
+              "cy": 166,
+              "cx": 262,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00195",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 328,
+          "x0": 72,
+          "y1": 392,
+          "x1": 136,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.6085165271333829,
+          "mean_mag": 0.009316131955355723,
+          "peak_mag": 0.048723255398433855,
+          "variance": 0.013606973884281122,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 18,
+              "cy": 330,
+              "cx": 74,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 22,
+              "cy": 338,
+              "cx": 90,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 27,
+              "cy": 346,
+              "cx": 110,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 31,
+              "cy": 354,
+              "cx": 126,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 20,
+              "cy": 366,
+              "cx": 82,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 24,
+              "cy": 374,
+              "cx": 98,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 29,
+              "cy": 382,
+              "cx": 118,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 33,
+              "cy": 390,
+              "cx": 134,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 200,
+          "x0": 392,
+          "y1": 264,
+          "x1": 456,
+          "valid_frac": 0.8154296875,
+          "consistency": 0.24047317325650203,
+          "mean_mag": 0.0267445636745831,
+          "peak_mag": 0.1326728323234675,
+          "variance": 0.04865253461882718,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 50,
+              "qx": 98,
+              "cy": 202,
+              "cx": 394,
+              "query_i": 0
+            },
+            {
+              "qy": 52,
+              "qx": 102,
+              "cy": 210,
+              "cx": 410,
+              "query_i": 1
+            },
+            {
+              "qy": 54,
+              "qx": 107,
+              "cy": 218,
+              "cx": 430,
+              "query_i": 2
+            },
+            {
+              "qy": 56,
+              "qx": 111,
+              "cy": 226,
+              "cx": 446,
+              "query_i": 3
+            },
+            {
+              "qy": 59,
+              "qx": 100,
+              "cy": 238,
+              "cx": 402,
+              "query_i": 4
+            },
+            {
+              "qy": 61,
+              "qx": 104,
+              "cy": 246,
+              "cx": 418,
+              "query_i": 5
+            },
+            {
+              "qy": 63,
+              "qx": 109,
+              "cy": 254,
+              "cx": 438,
+              "query_i": 6
+            },
+            {
+              "qy": 65,
+              "qx": 113,
+              "cy": 262,
+              "cx": 454,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 8,
+          "x0": 8,
+          "y1": 72,
+          "x1": 72,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.056741657265641114,
+          "mean_mag": 0.003805354922773525,
+          "peak_mag": 0.009207734826996791,
+          "variance": 9.105080247477794e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 2,
+              "qx": 2,
+              "cy": 10,
+              "cx": 10,
+              "query_i": 0
+            },
+            {
+              "qy": 4,
+              "qx": 6,
+              "cy": 18,
+              "cx": 26,
+              "query_i": 1
+            },
+            {
+              "qy": 6,
+              "qx": 11,
+              "cy": 26,
+              "cx": 46,
+              "query_i": 2
+            },
+            {
+              "qy": 8,
+              "qx": 15,
+              "cy": 34,
+              "cx": 62,
+              "query_i": 3
+            },
+            {
+              "qy": 11,
+              "qx": 4,
+              "cy": 46,
+              "cx": 18,
+              "query_i": 4
+            },
+            {
+              "qy": 13,
+              "qx": 8,
+              "cy": 54,
+              "cx": 34,
+              "query_i": 5
+            },
+            {
+              "qy": 15,
+              "qx": 13,
+              "cy": 62,
+              "cx": 54,
+              "query_i": 6
+            },
+            {
+              "qy": 17,
+              "qx": 17,
+              "cy": 70,
+              "cx": 70,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00561",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 136,
+          "x0": 168,
+          "y1": 200,
+          "x1": 232,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.1847241420627181,
+          "mean_mag": 0.039212177252713434,
+          "peak_mag": 0.12238997741321611,
+          "variance": 0.033833219783710795,
+          "kind": "edge",
+          "status": "failed",
+          "reason": "no window with cons>=0.55 and peak_mag>=0.040; closest cons=0.185 peak=0.1224 mean=0.0392"
+        },
+        {
+          "y0": 328,
+          "x0": 328,
+          "y1": 392,
+          "x1": 392,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.052380420340619675,
+          "mean_mag": 0.0516375222241907,
+          "peak_mag": 0.2136810501040625,
+          "variance": 0.05963928247919446,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 82,
+              "cy": 330,
+              "cx": 330,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 86,
+              "cy": 338,
+              "cx": 346,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 91,
+              "cy": 346,
+              "cx": 366,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 95,
+              "cy": 354,
+              "cx": 382,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 84,
+              "cy": 366,
+              "cx": 338,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 88,
+              "cy": 374,
+              "cx": 354,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 93,
+              "cy": 382,
+              "cx": 374,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 97,
+              "cy": 390,
+              "cx": 390,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 328,
+          "x0": 8,
+          "y1": 392,
+          "x1": 72,
+          "valid_frac": 0.819091796875,
+          "consistency": 0.07498032201485239,
+          "mean_mag": 0.013213932824564359,
+          "peak_mag": 0.03891596517777798,
+          "variance": 0.0012481371951567177,
+          "kind": "flat",
+          "status": "failed",
+          "reason": "least-varied window var=1.248e-03 mag=0.0132 is not flat by the gate"
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00070",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 328,
+          "x0": 200,
+          "y1": 392,
+          "x1": 264,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.8926966244250211,
+          "mean_mag": 0.012480241373708907,
+          "peak_mag": 0.09122996911621811,
+          "variance": 0.07038156326118838,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 50,
+              "cy": 330,
+              "cx": 202,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 54,
+              "cy": 338,
+              "cx": 218,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 59,
+              "cy": 346,
+              "cx": 238,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 63,
+              "cy": 354,
+              "cx": 254,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 52,
+              "cy": 366,
+              "cx": 210,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 56,
+              "cy": 374,
+              "cx": 226,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 61,
+              "cy": 382,
+              "cx": 246,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 65,
+              "cy": 390,
+              "cx": 262,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 328,
+          "x0": 328,
+          "y1": 392,
+          "x1": 392,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.3040788887240214,
+          "mean_mag": 0.026647281698986693,
+          "peak_mag": 0.16935649330694552,
+          "variance": 0.07887351027757794,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 82,
+              "cy": 330,
+              "cx": 330,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 86,
+              "cy": 338,
+              "cx": 346,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 91,
+              "cy": 346,
+              "cx": 366,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 95,
+              "cy": 354,
+              "cx": 382,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 84,
+              "cy": 366,
+              "cx": 338,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 88,
+              "cy": 374,
+              "cx": 354,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 93,
+              "cy": 382,
+              "cx": 374,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 97,
+              "cy": 390,
+              "cx": 390,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 264,
+          "x0": 168,
+          "y1": 328,
+          "x1": 232,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.02290380407324128,
+          "mean_mag": 0.0025625460200025115,
+          "peak_mag": 0.005312950724587748,
+          "variance": 2.5724704489629034e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 66,
+              "qx": 42,
+              "cy": 266,
+              "cx": 170,
+              "query_i": 0
+            },
+            {
+              "qy": 68,
+              "qx": 46,
+              "cy": 274,
+              "cx": 186,
+              "query_i": 1
+            },
+            {
+              "qy": 70,
+              "qx": 51,
+              "cy": 282,
+              "cx": 206,
+              "query_i": 2
+            },
+            {
+              "qy": 72,
+              "qx": 55,
+              "cy": 290,
+              "cx": 222,
+              "query_i": 3
+            },
+            {
+              "qy": 75,
+              "qx": 44,
+              "cy": 302,
+              "cx": 178,
+              "query_i": 4
+            },
+            {
+              "qy": 77,
+              "qx": 48,
+              "cy": 310,
+              "cx": 194,
+              "query_i": 5
+            },
+            {
+              "qy": 79,
+              "qx": 53,
+              "cy": 318,
+              "cx": 214,
+              "query_i": 6
+            },
+            {
+              "qy": 81,
+              "qx": 57,
+              "cy": 326,
+              "cx": 230,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00215",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 200,
+          "x0": 520,
+          "y1": 264,
+          "x1": 584,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.7107538561091892,
+          "mean_mag": 0.015506851933635728,
+          "peak_mag": 0.11386732776193599,
+          "variance": 0.04715991035933901,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 50,
+              "qx": 130,
+              "cy": 202,
+              "cx": 522,
+              "query_i": 0
+            },
+            {
+              "qy": 52,
+              "qx": 134,
+              "cy": 210,
+              "cx": 538,
+              "query_i": 1
+            },
+            {
+              "qy": 54,
+              "qx": 139,
+              "cy": 218,
+              "cx": 558,
+              "query_i": 2
+            },
+            {
+              "qy": 56,
+              "qx": 143,
+              "cy": 226,
+              "cx": 574,
+              "query_i": 3
+            },
+            {
+              "qy": 59,
+              "qx": 132,
+              "cy": 238,
+              "cx": 530,
+              "query_i": 4
+            },
+            {
+              "qy": 61,
+              "qx": 136,
+              "cy": 246,
+              "cx": 546,
+              "query_i": 5
+            },
+            {
+              "qy": 63,
+              "qx": 141,
+              "cy": 254,
+              "cx": 566,
+              "query_i": 6
+            },
+            {
+              "qy": 65,
+              "qx": 145,
+              "cy": 262,
+              "cx": 582,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 136,
+          "x0": 296,
+          "y1": 200,
+          "x1": 360,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.2498643656538569,
+          "mean_mag": 0.02715714847739964,
+          "peak_mag": 0.1609747547204395,
+          "variance": 0.06386048416622422,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 34,
+              "qx": 74,
+              "cy": 138,
+              "cx": 298,
+              "query_i": 0
+            },
+            {
+              "qy": 36,
+              "qx": 78,
+              "cy": 146,
+              "cx": 314,
+              "query_i": 1
+            },
+            {
+              "qy": 38,
+              "qx": 83,
+              "cy": 154,
+              "cx": 334,
+              "query_i": 2
+            },
+            {
+              "qy": 40,
+              "qx": 87,
+              "cy": 162,
+              "cx": 350,
+              "query_i": 3
+            },
+            {
+              "qy": 43,
+              "qx": 76,
+              "cy": 174,
+              "cx": 306,
+              "query_i": 4
+            },
+            {
+              "qy": 45,
+              "qx": 80,
+              "cy": 182,
+              "cx": 322,
+              "query_i": 5
+            },
+            {
+              "qy": 47,
+              "qx": 85,
+              "cy": 190,
+              "cx": 342,
+              "query_i": 6
+            },
+            {
+              "qy": 49,
+              "qx": 89,
+              "cy": 198,
+              "cx": 358,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 328,
+          "x0": 104,
+          "y1": 392,
+          "x1": 168,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.021952324906944886,
+          "mean_mag": 0.0041743751488223365,
+          "peak_mag": 0.00922153716044446,
+          "variance": 0.00010034942049714983,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 26,
+              "cy": 330,
+              "cx": 106,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 30,
+              "cy": 338,
+              "cx": 122,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 35,
+              "cy": 346,
+              "cx": 142,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 39,
+              "cy": 354,
+              "cx": 158,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 28,
+              "cy": 366,
+              "cx": 114,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 32,
+              "cy": 374,
+              "cx": 130,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 37,
+              "cy": 382,
+              "cx": 150,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 41,
+              "cy": 390,
+              "cx": 166,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "lolv2_real",
+    "id": "00579",
+    "native_hw": {
+      "low": [
+        400,
+        600
+      ],
+      "gt": [
+        400,
+        600
+      ],
+      "ref": [
+        400,
+        600
+      ]
+    },
+    "file_magic": {
+      "low": "png",
+      "gt": "png",
+      "ref": "png"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        400,
+        600
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 328,
+          "x0": 168,
+          "y1": 392,
+          "x1": 232,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.7343498692189853,
+          "mean_mag": 0.009475707220134714,
+          "peak_mag": 0.07899563958274598,
+          "variance": 0.02827146422206868,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 42,
+              "cy": 330,
+              "cx": 170,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 46,
+              "cy": 338,
+              "cx": 186,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 51,
+              "cy": 346,
+              "cx": 206,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 55,
+              "cy": 354,
+              "cx": 222,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 44,
+              "cy": 366,
+              "cx": 178,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 48,
+              "cy": 374,
+              "cx": 194,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 53,
+              "cy": 382,
+              "cx": 214,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 57,
+              "cy": 390,
+              "cx": 230,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 104,
+          "x0": 232,
+          "y1": 168,
+          "x1": 296,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.29330350789047377,
+          "mean_mag": 0.023556489201078407,
+          "peak_mag": 0.10625175479149061,
+          "variance": 0.03351707695495576,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 58,
+              "cy": 106,
+              "cx": 234,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 62,
+              "cy": 114,
+              "cx": 250,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 67,
+              "cy": 122,
+              "cx": 270,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 71,
+              "cy": 130,
+              "cx": 286,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 60,
+              "cy": 142,
+              "cx": 242,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 64,
+              "cy": 150,
+              "cx": 258,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 69,
+              "cy": 158,
+              "cx": 278,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 73,
+              "cy": 166,
+              "cx": 294,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 72,
+          "x0": 488,
+          "y1": 136,
+          "x1": 552,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.3238240539475626,
+          "mean_mag": 0.001969116478328688,
+          "peak_mag": 0.009622439784885788,
+          "variance": 0.00020602751490069626,
+          "kind": "flat",
+          "status": "failed",
+          "reason": "least-varied window var=2.060e-04 mag=0.0020 is not flat by the gate"
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_huawei",
+    "id": "00743",
+    "native_hw": {
+      "low": [
+        720,
+        960
+      ],
+      "gt": [
+        720,
+        960
+      ],
+      "ref": [
+        720,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        720,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 136,
+          "x0": 488,
+          "y1": 200,
+          "x1": 552,
+          "valid_frac": 0.8203125,
+          "consistency": 0.7178905202558498,
+          "mean_mag": 0.01483089729646757,
+          "peak_mag": 0.10237568112161591,
+          "variance": 0.07439926716897788,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 34,
+              "qx": 122,
+              "cy": 138,
+              "cx": 490,
+              "query_i": 0
+            },
+            {
+              "qy": 36,
+              "qx": 126,
+              "cy": 146,
+              "cx": 506,
+              "query_i": 1
+            },
+            {
+              "qy": 38,
+              "qx": 131,
+              "cy": 154,
+              "cx": 526,
+              "query_i": 2
+            },
+            {
+              "qy": 40,
+              "qx": 135,
+              "cy": 162,
+              "cx": 542,
+              "query_i": 3
+            },
+            {
+              "qy": 43,
+              "qx": 124,
+              "cy": 174,
+              "cx": 498,
+              "query_i": 4
+            },
+            {
+              "qy": 45,
+              "qx": 128,
+              "cy": 182,
+              "cx": 514,
+              "query_i": 5
+            },
+            {
+              "qy": 47,
+              "qx": 133,
+              "cy": 190,
+              "cx": 534,
+              "query_i": 6
+            },
+            {
+              "qy": 49,
+              "qx": 137,
+              "cy": 198,
+              "cx": 550,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 40,
+          "x0": 328,
+          "y1": 104,
+          "x1": 392,
+          "valid_frac": 0.80712890625,
+          "consistency": 0.09033689003129887,
+          "mean_mag": 0.10060314612047798,
+          "peak_mag": 0.2828531490041289,
+          "variance": 0.07818786725735918,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 10,
+              "qx": 82,
+              "cy": 42,
+              "cx": 330,
+              "query_i": 0
+            },
+            {
+              "qy": 12,
+              "qx": 86,
+              "cy": 50,
+              "cx": 346,
+              "query_i": 1
+            },
+            {
+              "qy": 14,
+              "qx": 91,
+              "cy": 58,
+              "cx": 366,
+              "query_i": 2
+            },
+            {
+              "qy": 16,
+              "qx": 95,
+              "cy": 66,
+              "cx": 382,
+              "query_i": 3
+            },
+            {
+              "qy": 19,
+              "qx": 84,
+              "cy": 78,
+              "cx": 338,
+              "query_i": 4
+            },
+            {
+              "qy": 21,
+              "qx": 88,
+              "cy": 86,
+              "cx": 354,
+              "query_i": 5
+            },
+            {
+              "qy": 23,
+              "qx": 93,
+              "cy": 94,
+              "cx": 374,
+              "query_i": 6
+            },
+            {
+              "qy": 25,
+              "qx": 97,
+              "cy": 102,
+              "cx": 390,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 8,
+          "x0": 584,
+          "y1": 72,
+          "x1": 648,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.10414691479082998,
+          "mean_mag": 0.004087626319618527,
+          "peak_mag": 0.01065398890620739,
+          "variance": 0.00023071249182441883,
+          "kind": "flat",
+          "status": "failed",
+          "reason": "least-varied window var=2.307e-04 mag=0.0041 is not flat by the gate"
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_huawei",
+    "id": "01933",
+    "native_hw": {
+      "low": [
+        720,
+        960
+      ],
+      "gt": [
+        720,
+        960
+      ],
+      "ref": [
+        720,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        720,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 104,
+          "x0": 648,
+          "y1": 168,
+          "x1": 712,
+          "valid_frac": 0.509765625,
+          "consistency": 0.8345644048054629,
+          "mean_mag": 0.023665305907649013,
+          "peak_mag": 0.18317945528215382,
+          "variance": 0.12818943349269013,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 162,
+              "cy": 106,
+              "cx": 650,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 166,
+              "cy": 114,
+              "cx": 666,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 171,
+              "cy": 122,
+              "cx": 686,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 175,
+              "cy": 130,
+              "cx": 702,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 164,
+              "cy": 142,
+              "cx": 658,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 168,
+              "cy": 150,
+              "cx": 674,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 173,
+              "cy": 158,
+              "cx": 694,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 177,
+              "cy": 166,
+              "cx": 710,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 648,
+          "x0": 744,
+          "y1": 712,
+          "x1": 808,
+          "valid_frac": 0.642333984375,
+          "consistency": 0.219524863328162,
+          "mean_mag": 0.029366467637227653,
+          "peak_mag": 0.16873097870104203,
+          "variance": 0.09206373178724273,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 162,
+              "qx": 186,
+              "cy": 650,
+              "cx": 746,
+              "query_i": 0
+            },
+            {
+              "qy": 164,
+              "qx": 190,
+              "cy": 658,
+              "cx": 762,
+              "query_i": 1
+            },
+            {
+              "qy": 166,
+              "qx": 195,
+              "cy": 666,
+              "cx": 782,
+              "query_i": 2
+            },
+            {
+              "qy": 168,
+              "qx": 199,
+              "cy": 674,
+              "cx": 798,
+              "query_i": 3
+            },
+            {
+              "qy": 171,
+              "qx": 188,
+              "cy": 686,
+              "cx": 754,
+              "query_i": 4
+            },
+            {
+              "qy": 173,
+              "qx": 192,
+              "cy": 694,
+              "cx": 770,
+              "query_i": 5
+            },
+            {
+              "qy": 175,
+              "qx": 197,
+              "cy": 702,
+              "cx": 790,
+              "query_i": 6
+            },
+            {
+              "qy": 177,
+              "qx": 201,
+              "cy": 710,
+              "cx": 806,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 104,
+          "x0": 872,
+          "y1": 168,
+          "x1": 936,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.19082941406442303,
+          "mean_mag": 0.002082407844463019,
+          "peak_mag": 0.004307628390127468,
+          "variance": 5.7352361078669544e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 218,
+              "cy": 106,
+              "cx": 874,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 222,
+              "cy": 114,
+              "cx": 890,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 227,
+              "cy": 122,
+              "cx": 910,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 231,
+              "cy": 130,
+              "cx": 926,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 220,
+              "cy": 142,
+              "cx": 882,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 224,
+              "cy": 150,
+              "cx": 898,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 229,
+              "cy": 158,
+              "cx": 918,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 233,
+              "cy": 166,
+              "cx": 934,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_huawei",
+    "id": "00199",
+    "native_hw": {
+      "low": [
+        720,
+        960
+      ],
+      "gt": [
+        720,
+        960
+      ],
+      "ref": [
+        720,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        720,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 360,
+          "x0": 616,
+          "y1": 424,
+          "x1": 680,
+          "valid_frac": 0.798583984375,
+          "consistency": 0.582133227934664,
+          "mean_mag": 0.01830777424630061,
+          "peak_mag": 0.13989768641678713,
+          "variance": 0.06172850052619341,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 90,
+              "qx": 154,
+              "cy": 362,
+              "cx": 618,
+              "query_i": 0
+            },
+            {
+              "qy": 92,
+              "qx": 158,
+              "cy": 370,
+              "cx": 634,
+              "query_i": 1
+            },
+            {
+              "qy": 94,
+              "qx": 163,
+              "cy": 378,
+              "cx": 654,
+              "query_i": 2
+            },
+            {
+              "qy": 96,
+              "qx": 167,
+              "cy": 386,
+              "cx": 670,
+              "query_i": 3
+            },
+            {
+              "qy": 99,
+              "qx": 156,
+              "cy": 398,
+              "cx": 626,
+              "query_i": 4
+            },
+            {
+              "qy": 101,
+              "qx": 160,
+              "cy": 406,
+              "cx": 642,
+              "query_i": 5
+            },
+            {
+              "qy": 103,
+              "qx": 165,
+              "cy": 414,
+              "cx": 662,
+              "query_i": 6
+            },
+            {
+              "qy": 105,
+              "qx": 169,
+              "cy": 422,
+              "cx": 678,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 392,
+          "x0": 552,
+          "y1": 456,
+          "x1": 616,
+          "valid_frac": 0.7451171875,
+          "consistency": 0.2814282202253907,
+          "mean_mag": 0.032968389740724816,
+          "peak_mag": 0.19515533297448914,
+          "variance": 0.085500805195565,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 98,
+              "qx": 138,
+              "cy": 394,
+              "cx": 554,
+              "query_i": 0
+            },
+            {
+              "qy": 100,
+              "qx": 142,
+              "cy": 402,
+              "cx": 570,
+              "query_i": 1
+            },
+            {
+              "qy": 102,
+              "qx": 147,
+              "cy": 410,
+              "cx": 590,
+              "query_i": 2
+            },
+            {
+              "qy": 104,
+              "qx": 151,
+              "cy": 418,
+              "cx": 606,
+              "query_i": 3
+            },
+            {
+              "qy": 107,
+              "qx": 140,
+              "cy": 430,
+              "cx": 562,
+              "query_i": 4
+            },
+            {
+              "qy": 109,
+              "qx": 144,
+              "cy": 438,
+              "cx": 578,
+              "query_i": 5
+            },
+            {
+              "qy": 111,
+              "qx": 149,
+              "cy": 446,
+              "cx": 598,
+              "query_i": 6
+            },
+            {
+              "qy": 113,
+              "qx": 153,
+              "cy": 454,
+              "cx": 614,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 8,
+          "x0": 584,
+          "y1": 72,
+          "x1": 648,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.12985976756008066,
+          "mean_mag": 0.0018350273837904395,
+          "peak_mag": 0.003943013677418814,
+          "variance": 2.1779969240193682e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 2,
+              "qx": 146,
+              "cy": 10,
+              "cx": 586,
+              "query_i": 0
+            },
+            {
+              "qy": 4,
+              "qx": 150,
+              "cy": 18,
+              "cx": 602,
+              "query_i": 1
+            },
+            {
+              "qy": 6,
+              "qx": 155,
+              "cy": 26,
+              "cx": 622,
+              "query_i": 2
+            },
+            {
+              "qy": 8,
+              "qx": 159,
+              "cy": 34,
+              "cx": 638,
+              "query_i": 3
+            },
+            {
+              "qy": 11,
+              "qx": 148,
+              "cy": 46,
+              "cx": 594,
+              "query_i": 4
+            },
+            {
+              "qy": 13,
+              "qx": 152,
+              "cy": 54,
+              "cx": 610,
+              "query_i": 5
+            },
+            {
+              "qy": 15,
+              "qx": 157,
+              "cy": 62,
+              "cx": 630,
+              "query_i": 6
+            },
+            {
+              "qy": 17,
+              "qx": 161,
+              "cy": 70,
+              "cx": 646,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_huawei",
+    "id": "00700",
+    "native_hw": {
+      "low": [
+        720,
+        960
+      ],
+      "gt": [
+        720,
+        960
+      ],
+      "ref": [
+        720,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        720,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 8,
+          "x0": 712,
+          "y1": 72,
+          "x1": 776,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.1971247150571197,
+          "mean_mag": 0.03739902998359994,
+          "peak_mag": 0.19073500830034243,
+          "variance": 0.047695082295871834,
+          "kind": "edge",
+          "status": "failed",
+          "reason": "no window with cons>=0.55 and peak_mag>=0.040; closest cons=0.197 peak=0.1907 mean=0.0374"
+        },
+        {
+          "y0": 8,
+          "x0": 776,
+          "y1": 72,
+          "x1": 840,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.06630292652190513,
+          "mean_mag": 0.10843144135409159,
+          "peak_mag": 0.2758669546387272,
+          "variance": 0.08278240706002007,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 2,
+              "qx": 194,
+              "cy": 10,
+              "cx": 778,
+              "query_i": 0
+            },
+            {
+              "qy": 4,
+              "qx": 198,
+              "cy": 18,
+              "cx": 794,
+              "query_i": 1
+            },
+            {
+              "qy": 6,
+              "qx": 203,
+              "cy": 26,
+              "cx": 814,
+              "query_i": 2
+            },
+            {
+              "qy": 8,
+              "qx": 207,
+              "cy": 34,
+              "cx": 830,
+              "query_i": 3
+            },
+            {
+              "qy": 11,
+              "qx": 196,
+              "cy": 46,
+              "cx": 786,
+              "query_i": 4
+            },
+            {
+              "qy": 13,
+              "qx": 200,
+              "cy": 54,
+              "cx": 802,
+              "query_i": 5
+            },
+            {
+              "qy": 15,
+              "qx": 205,
+              "cy": 62,
+              "cx": 822,
+              "query_i": 6
+            },
+            {
+              "qy": 17,
+              "qx": 209,
+              "cy": 70,
+              "cx": 838,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 40,
+          "x0": 424,
+          "y1": 104,
+          "x1": 488,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.07780444243627622,
+          "mean_mag": 0.009507732203235293,
+          "peak_mag": 0.025144572331126734,
+          "variance": 0.0006733437858263249,
+          "kind": "flat",
+          "status": "failed",
+          "reason": "least-varied window var=6.733e-04 mag=0.0095 is not flat by the gate"
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_nikon",
+    "id": "1802",
+    "native_hw": {
+      "low": [
+        640,
+        960
+      ],
+      "gt": [
+        640,
+        960
+      ],
+      "ref": [
+        640,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        640,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 360,
+          "x0": 136,
+          "y1": 424,
+          "x1": 200,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.6571971952635711,
+          "mean_mag": 0.014714487211462585,
+          "peak_mag": 0.04023846162049277,
+          "variance": 0.050882114675870775,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 90,
+              "qx": 34,
+              "cy": 362,
+              "cx": 138,
+              "query_i": 0
+            },
+            {
+              "qy": 92,
+              "qx": 38,
+              "cy": 370,
+              "cx": 154,
+              "query_i": 1
+            },
+            {
+              "qy": 94,
+              "qx": 43,
+              "cy": 378,
+              "cx": 174,
+              "query_i": 2
+            },
+            {
+              "qy": 96,
+              "qx": 47,
+              "cy": 386,
+              "cx": 190,
+              "query_i": 3
+            },
+            {
+              "qy": 99,
+              "qx": 36,
+              "cy": 398,
+              "cx": 146,
+              "query_i": 4
+            },
+            {
+              "qy": 101,
+              "qx": 40,
+              "cy": 406,
+              "cx": 162,
+              "query_i": 5
+            },
+            {
+              "qy": 103,
+              "qx": 45,
+              "cy": 414,
+              "cx": 182,
+              "query_i": 6
+            },
+            {
+              "qy": 105,
+              "qx": 49,
+              "cy": 422,
+              "cx": 198,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 328,
+          "x0": 392,
+          "y1": 392,
+          "x1": 456,
+          "valid_frac": 0.66015625,
+          "consistency": 0.1779388057137001,
+          "mean_mag": 0.04969489747320311,
+          "peak_mag": 0.1886443565401925,
+          "variance": 0.0776442582141464,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 82,
+              "qx": 98,
+              "cy": 330,
+              "cx": 394,
+              "query_i": 0
+            },
+            {
+              "qy": 84,
+              "qx": 102,
+              "cy": 338,
+              "cx": 410,
+              "query_i": 1
+            },
+            {
+              "qy": 86,
+              "qx": 107,
+              "cy": 346,
+              "cx": 430,
+              "query_i": 2
+            },
+            {
+              "qy": 88,
+              "qx": 111,
+              "cy": 354,
+              "cx": 446,
+              "query_i": 3
+            },
+            {
+              "qy": 91,
+              "qx": 100,
+              "cy": 366,
+              "cx": 402,
+              "query_i": 4
+            },
+            {
+              "qy": 93,
+              "qx": 104,
+              "cy": 374,
+              "cx": 418,
+              "query_i": 5
+            },
+            {
+              "qy": 95,
+              "qx": 109,
+              "cy": 382,
+              "cx": 438,
+              "query_i": 6
+            },
+            {
+              "qy": 97,
+              "qx": 113,
+              "cy": 390,
+              "cx": 454,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 104,
+          "x0": 232,
+          "y1": 168,
+          "x1": 296,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.0401056460036745,
+          "mean_mag": 0.004547556316614336,
+          "peak_mag": 0.009577684414432842,
+          "variance": 6.483124549818457e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 58,
+              "cy": 106,
+              "cx": 234,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 62,
+              "cy": 114,
+              "cx": 250,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 67,
+              "cy": 122,
+              "cx": 270,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 71,
+              "cy": 130,
+              "cx": 286,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 60,
+              "cy": 142,
+              "cx": 242,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 64,
+              "cy": 150,
+              "cx": 258,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 69,
+              "cy": 158,
+              "cx": 278,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 73,
+              "cy": 166,
+              "cx": 294,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_nikon",
+    "id": "1019",
+    "native_hw": {
+      "low": [
+        640,
+        960
+      ],
+      "gt": [
+        640,
+        960
+      ],
+      "ref": [
+        640,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        640,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 8,
+          "x0": 72,
+          "y1": 72,
+          "x1": 136,
+          "valid_frac": 0.749267578125,
+          "consistency": 0.556776697334085,
+          "mean_mag": 0.013249795909958782,
+          "peak_mag": 0.07586288463074396,
+          "variance": 0.02220935355085149,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 2,
+              "qx": 18,
+              "cy": 10,
+              "cx": 74,
+              "query_i": 0
+            },
+            {
+              "qy": 4,
+              "qx": 22,
+              "cy": 18,
+              "cx": 90,
+              "query_i": 1
+            },
+            {
+              "qy": 6,
+              "qx": 27,
+              "cy": 26,
+              "cx": 110,
+              "query_i": 2
+            },
+            {
+              "qy": 8,
+              "qx": 31,
+              "cy": 34,
+              "cx": 126,
+              "query_i": 3
+            },
+            {
+              "qy": 11,
+              "qx": 20,
+              "cy": 46,
+              "cx": 82,
+              "query_i": 4
+            },
+            {
+              "qy": 13,
+              "qx": 24,
+              "cy": 54,
+              "cx": 98,
+              "query_i": 5
+            },
+            {
+              "qy": 15,
+              "qx": 29,
+              "cy": 62,
+              "cx": 118,
+              "query_i": 6
+            },
+            {
+              "qy": 17,
+              "qx": 33,
+              "cy": 70,
+              "cx": 134,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 8,
+          "x0": 488,
+          "y1": 72,
+          "x1": 552,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.33602013439353623,
+          "mean_mag": 0.01747326459955268,
+          "peak_mag": 0.1094332145753492,
+          "variance": 0.04365620628996711,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 2,
+              "qx": 122,
+              "cy": 10,
+              "cx": 490,
+              "query_i": 0
+            },
+            {
+              "qy": 4,
+              "qx": 126,
+              "cy": 18,
+              "cx": 506,
+              "query_i": 1
+            },
+            {
+              "qy": 6,
+              "qx": 131,
+              "cy": 26,
+              "cx": 526,
+              "query_i": 2
+            },
+            {
+              "qy": 8,
+              "qx": 135,
+              "cy": 34,
+              "cx": 542,
+              "query_i": 3
+            },
+            {
+              "qy": 11,
+              "qx": 124,
+              "cy": 46,
+              "cx": 498,
+              "query_i": 4
+            },
+            {
+              "qy": 13,
+              "qx": 128,
+              "cy": 54,
+              "cx": 514,
+              "query_i": 5
+            },
+            {
+              "qy": 15,
+              "qx": 133,
+              "cy": 62,
+              "cx": 534,
+              "query_i": 6
+            },
+            {
+              "qy": 17,
+              "qx": 137,
+              "cy": 70,
+              "cx": 550,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 136,
+          "x0": 72,
+          "y1": 200,
+          "x1": 136,
+          "valid_frac": 0.51953125,
+          "consistency": 0.017496807876126525,
+          "mean_mag": 0.00336224543380052,
+          "peak_mag": 0.006980161515898591,
+          "variance": 3.0090834019977915e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 34,
+              "qx": 18,
+              "cy": 138,
+              "cx": 74,
+              "query_i": 0
+            },
+            {
+              "qy": 36,
+              "qx": 22,
+              "cy": 146,
+              "cx": 90,
+              "query_i": 1
+            },
+            {
+              "qy": 38,
+              "qx": 27,
+              "cy": 154,
+              "cx": 110,
+              "query_i": 2
+            },
+            {
+              "qy": 40,
+              "qx": 31,
+              "cy": 162,
+              "cx": 126,
+              "query_i": 3
+            },
+            {
+              "qy": 43,
+              "qx": 20,
+              "cy": 174,
+              "cx": 82,
+              "query_i": 4
+            },
+            {
+              "qy": 45,
+              "qx": 24,
+              "cy": 182,
+              "cx": 98,
+              "query_i": 5
+            },
+            {
+              "qy": 47,
+              "qx": 29,
+              "cy": 190,
+              "cx": 118,
+              "query_i": 6
+            },
+            {
+              "qy": 49,
+              "qx": 33,
+              "cy": 198,
+              "cx": 134,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_nikon",
+    "id": "1842",
+    "native_hw": {
+      "low": [
+        640,
+        960
+      ],
+      "gt": [
+        640,
+        960
+      ],
+      "ref": [
+        640,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        640,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 104,
+          "x0": 456,
+          "y1": 168,
+          "x1": 520,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.9312305139446407,
+          "mean_mag": 0.01079915875613899,
+          "peak_mag": 0.08518688439616362,
+          "variance": 0.06741621111215482,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 26,
+              "qx": 114,
+              "cy": 106,
+              "cx": 458,
+              "query_i": 0
+            },
+            {
+              "qy": 28,
+              "qx": 118,
+              "cy": 114,
+              "cx": 474,
+              "query_i": 1
+            },
+            {
+              "qy": 30,
+              "qx": 123,
+              "cy": 122,
+              "cx": 494,
+              "query_i": 2
+            },
+            {
+              "qy": 32,
+              "qx": 127,
+              "cy": 130,
+              "cx": 510,
+              "query_i": 3
+            },
+            {
+              "qy": 35,
+              "qx": 116,
+              "cy": 142,
+              "cx": 466,
+              "query_i": 4
+            },
+            {
+              "qy": 37,
+              "qx": 120,
+              "cy": 150,
+              "cx": 482,
+              "query_i": 5
+            },
+            {
+              "qy": 39,
+              "qx": 125,
+              "cy": 158,
+              "cx": 502,
+              "query_i": 6
+            },
+            {
+              "qy": 41,
+              "qx": 129,
+              "cy": 166,
+              "cx": 518,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 520,
+          "x0": 456,
+          "y1": 584,
+          "x1": 520,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.4809194215888623,
+          "mean_mag": 0.011739156975511962,
+          "peak_mag": 0.07522180119738209,
+          "variance": 0.041241802503385314,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 130,
+              "qx": 114,
+              "cy": 522,
+              "cx": 458,
+              "query_i": 0
+            },
+            {
+              "qy": 132,
+              "qx": 118,
+              "cy": 530,
+              "cx": 474,
+              "query_i": 1
+            },
+            {
+              "qy": 134,
+              "qx": 123,
+              "cy": 538,
+              "cx": 494,
+              "query_i": 2
+            },
+            {
+              "qy": 136,
+              "qx": 127,
+              "cy": 546,
+              "cx": 510,
+              "query_i": 3
+            },
+            {
+              "qy": 139,
+              "qx": 116,
+              "cy": 558,
+              "cx": 466,
+              "query_i": 4
+            },
+            {
+              "qy": 141,
+              "qx": 120,
+              "cy": 566,
+              "cx": 482,
+              "query_i": 5
+            },
+            {
+              "qy": 143,
+              "qx": 125,
+              "cy": 574,
+              "cx": 502,
+              "query_i": 6
+            },
+            {
+              "qy": 145,
+              "qx": 129,
+              "cy": 582,
+              "cx": 518,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 200,
+          "x0": 520,
+          "y1": 264,
+          "x1": 584,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.0944675584442097,
+          "mean_mag": 0.0006482591206369366,
+          "peak_mag": 0.002165275605600921,
+          "variance": 3.3977791122914873e-06,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 50,
+              "qx": 130,
+              "cy": 202,
+              "cx": 522,
+              "query_i": 0
+            },
+            {
+              "qy": 52,
+              "qx": 134,
+              "cy": 210,
+              "cx": 538,
+              "query_i": 1
+            },
+            {
+              "qy": 54,
+              "qx": 139,
+              "cy": 218,
+              "cx": 558,
+              "query_i": 2
+            },
+            {
+              "qy": 56,
+              "qx": 143,
+              "cy": 226,
+              "cx": 574,
+              "query_i": 3
+            },
+            {
+              "qy": 59,
+              "qx": 132,
+              "cy": 238,
+              "cx": 530,
+              "query_i": 4
+            },
+            {
+              "qy": 61,
+              "qx": 136,
+              "cy": 246,
+              "cx": 546,
+              "query_i": 5
+            },
+            {
+              "qy": 63,
+              "qx": 141,
+              "cy": 254,
+              "cx": 566,
+              "query_i": 6
+            },
+            {
+              "qy": 65,
+              "qx": 145,
+              "cy": 262,
+              "cx": 582,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dataset": "data1_nikon",
+    "id": "1356",
+    "native_hw": {
+      "low": [
+        640,
+        960
+      ],
+      "gt": [
+        640,
+        960
+      ],
+      "ref": [
+        640,
+        960
+      ]
+    },
+    "file_magic": {
+      "low": "jpeg",
+      "gt": "jpeg",
+      "ref": "jpeg"
+    },
+    "is_link": {
+      "low": false,
+      "gt": false,
+      "ref": false
+    },
+    "rois": {
+      "rule": "GT Y' Sobel/8. Edge candidates must have magnitude-weighted direction consistency>=0.55 and mean of the top 10% |grad|>=0.040; among those, maximize that peak strength times consistency. Texture maximizes variance * (1-consistency), excluding the edge window. Flat minimizes variance. Texture var>=2.0e-04 cons<=0.70; flat var<=2.0e-04 mag<=0.015. Window 64 stride 32 border 8. No model output is an input.",
+      "image_hw": [
+        640,
+        960
+      ],
+      "window": 64,
+      "rois": [
+        {
+          "y0": 40,
+          "x0": 104,
+          "y1": 104,
+          "x1": 168,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.6418989282715011,
+          "mean_mag": 0.007956047719464777,
+          "peak_mag": 0.04246994362458548,
+          "variance": 0.01703466623386176,
+          "kind": "edge",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 10,
+              "qx": 26,
+              "cy": 42,
+              "cx": 106,
+              "query_i": 0
+            },
+            {
+              "qy": 12,
+              "qx": 30,
+              "cy": 50,
+              "cx": 122,
+              "query_i": 1
+            },
+            {
+              "qy": 14,
+              "qx": 35,
+              "cy": 58,
+              "cx": 142,
+              "query_i": 2
+            },
+            {
+              "qy": 16,
+              "qx": 39,
+              "cy": 66,
+              "cx": 158,
+              "query_i": 3
+            },
+            {
+              "qy": 19,
+              "qx": 28,
+              "cy": 78,
+              "cx": 114,
+              "query_i": 4
+            },
+            {
+              "qy": 21,
+              "qx": 32,
+              "cy": 86,
+              "cx": 130,
+              "query_i": 5
+            },
+            {
+              "qy": 23,
+              "qx": 37,
+              "cy": 94,
+              "cx": 150,
+              "query_i": 6
+            },
+            {
+              "qy": 25,
+              "qx": 41,
+              "cy": 102,
+              "cx": 166,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 136,
+          "x0": 264,
+          "y1": 200,
+          "x1": 328,
+          "valid_frac": 0.558837890625,
+          "consistency": 0.05205165663140796,
+          "mean_mag": 0.03525674669431303,
+          "peak_mag": 0.16819069877075285,
+          "variance": 0.08395381173598108,
+          "kind": "texture",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 34,
+              "qx": 66,
+              "cy": 138,
+              "cx": 266,
+              "query_i": 0
+            },
+            {
+              "qy": 36,
+              "qx": 70,
+              "cy": 146,
+              "cx": 282,
+              "query_i": 1
+            },
+            {
+              "qy": 38,
+              "qx": 75,
+              "cy": 154,
+              "cx": 302,
+              "query_i": 2
+            },
+            {
+              "qy": 40,
+              "qx": 79,
+              "cy": 162,
+              "cx": 318,
+              "query_i": 3
+            },
+            {
+              "qy": 43,
+              "qx": 68,
+              "cy": 174,
+              "cx": 274,
+              "query_i": 4
+            },
+            {
+              "qy": 45,
+              "qx": 72,
+              "cy": 182,
+              "cx": 290,
+              "query_i": 5
+            },
+            {
+              "qy": 47,
+              "qx": 77,
+              "cy": 190,
+              "cx": 310,
+              "query_i": 6
+            },
+            {
+              "qy": 49,
+              "qx": 81,
+              "cy": 198,
+              "cx": 326,
+              "query_i": 7
+            }
+          ]
+        },
+        {
+          "y0": 392,
+          "x0": 264,
+          "y1": 456,
+          "x1": 328,
+          "valid_frac": 0.8212890625,
+          "consistency": 0.061060203471699985,
+          "mean_mag": 0.0018048999748950735,
+          "peak_mag": 0.003897207429174156,
+          "variance": 1.2081117913569139e-05,
+          "kind": "flat",
+          "status": "ok",
+          "reason": "",
+          "queries": [
+            {
+              "qy": 98,
+              "qx": 66,
+              "cy": 394,
+              "cx": 266,
+              "query_i": 0
+            },
+            {
+              "qy": 100,
+              "qx": 70,
+              "cy": 402,
+              "cx": 282,
+              "query_i": 1
+            },
+            {
+              "qy": 102,
+              "qx": 75,
+              "cy": 410,
+              "cx": 302,
+              "query_i": 2
+            },
+            {
+              "qy": 104,
+              "qx": 79,
+              "cy": 418,
+              "cx": 318,
+              "query_i": 3
+            },
+            {
+              "qy": 107,
+              "qx": 68,
+              "cy": 430,
+              "cx": 274,
+              "query_i": 4
+            },
+            {
+              "qy": 109,
+              "qx": 72,
+              "cy": 438,
+              "cx": 290,
+              "query_i": 5
+            },
+            {
+              "qy": 111,
+              "qx": 77,
+              "cy": 446,
+              "cx": 310,
+              "query_i": 6
+            },
+            {
+              "qy": 113,
+              "qx": 81,
+              "cy": 454,
+              "cx": 326,
+              "query_i": 7
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

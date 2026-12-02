@@ -1,0 +1,37 @@
+{
+  "id": "oversmooth_v1",
+  "command": "python3 diagnostics/run_oversmooth_audit.py --out /root/projects/TTSR-lowlight-v1-data1SOTA/diagnostics/oversmoothing_audit_20261202",
+  "n_forward": 52,
+  "max_forwards": 60,
+  "roi": {
+    "window": 64,
+    "stride": 32,
+    "edge_cons_min": 0.55,
+    "edge_peak_min": 0.04,
+    "texture_var_min": 0.0002,
+    "flat_var_max": 0.0002
+  },
+  "display": {
+    "zoom": 4,
+    "zoom_method": "nearest-neighbor",
+    "highpass_limit": 0.2,
+    "divergence_vmax": 0.01,
+    "no_per_panel_stretch": true
+  },
+  "y_prime": "0.299R+0.587G+0.114B, not linear radiance",
+  "sobel": "3x3 / 8, zero border, metrics drop 3px",
+  "highpass": "5x5 binomial, reflect-101",
+  "tolerances": {
+    "recon": 0.0001,
+    "premise": 1e-05,
+    "trace": 0.0001
+  },
+  "k1": "topk_soft with match_topk=1, torch.max path, temperature unchanged",
+  "not_done": [
+    "no training",
+    "no loss change",
+    "no k/temperature/tile search",
+    "no official test sweep",
+    "no short_ft weights"
+  ]
+}

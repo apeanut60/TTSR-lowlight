@@ -1,0 +1,115 @@
+{
+  "note": "Diagnostic target is each run's checkpoint_best_val_psnr.pt, checked to be the internal-val best (epoch==best_epoch), not short_ft. visual_test_selected is recorded only as an existing display set and was not reproduced. No user screenshot was identified.",
+  "user_sample": "unspecified",
+  "checkpoints": {
+    "lolv2_real": {
+      "status": "selected",
+      "path": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt",
+      "sha256": "af31ff453c530f92ba1122790937c3c14389c08974108a27fc1ae171e71d0761",
+      "run": "csfi_lfca_mgain_topk_v2_lolv2_partial_20261127",
+      "split": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/splits/split_val.json",
+      "n_val": 64,
+      "n_selected": 12,
+      "epoch": 95,
+      "best_epoch": 95,
+      "best_val_psnr": 20.482458779910935,
+      "model_variant": "csfi_lfca_mgain_topk_v2",
+      "match_topk": 4,
+      "match_temperature": 0.1,
+      "matching_mode": "topk_soft",
+      "tile_size": 256,
+      "tile_overlap": 96,
+      "gain_grid_policy": "scaled_budget_v1",
+      "gain_estimator": "multiscale_spatial_v1",
+      "enable_lightup": true,
+      "use_global_illum": false,
+      "use_ref_illum": false,
+      "metric_protocol": "rgb_float_clipped_v1",
+      "state_sha256_before": "2acf969952eba08a58dd1ca88c2300ffd07cb5229fa692035e6ca422718a3f0c"
+    },
+    "data1_huawei": {
+      "status": "selected",
+      "path": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/checkpoint_best_val_psnr.pt",
+      "sha256": "1119ec10a0a894a15f3bd92bb007156fff9e03b235fd3bc8db3fae55c1af4d4b",
+      "run": "csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127",
+      "split": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/splits/split_val.json",
+      "n_val": 50,
+      "n_selected": 4,
+      "epoch": 95,
+      "best_epoch": 95,
+      "best_val_psnr": 19.88650265602645,
+      "model_variant": "csfi_lfca_mgain_topk_v2",
+      "match_topk": 4,
+      "match_temperature": 0.1,
+      "matching_mode": "topk_soft",
+      "tile_size": 256,
+      "tile_overlap": 96,
+      "gain_grid_policy": "scaled_budget_v1",
+      "gain_estimator": "multiscale_spatial_v1",
+      "enable_lightup": true,
+      "use_global_illum": false,
+      "use_ref_illum": false,
+      "metric_protocol": "rgb_float_clipped_v1",
+      "state_sha256_before": "76d1d55cf3a6bebd921913a16de8bfec95297c2233ad2ba53adbf129e324b283"
+    },
+    "data1_nikon": {
+      "status": "selected",
+      "path": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/checkpoint_best_val_psnr.pt",
+      "sha256": "7f23b76ea8e34e94e6d139a752a2edc2079f4d60d966cae551cbe981b60928b6",
+      "run": "csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127",
+      "split": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/splits/split_val.json",
+      "n_val": 50,
+      "n_selected": 4,
+      "epoch": 95,
+      "best_epoch": 95,
+      "best_val_psnr": 20.426744301792024,
+      "model_variant": "csfi_lfca_mgain_topk_v2",
+      "match_topk": 4,
+      "match_temperature": 0.1,
+      "matching_mode": "topk_soft",
+      "tile_size": 256,
+      "tile_overlap": 96,
+      "gain_grid_policy": "scaled_budget_v1",
+      "gain_estimator": "multiscale_spatial_v1",
+      "enable_lightup": true,
+      "use_global_illum": false,
+      "use_ref_illum": false,
+      "metric_protocol": "rgb_float_clipped_v1",
+      "state_sha256_before": "afa9978c7b1377e0860b37749bdc5e7de562b4bf9c154dd6ad7617be0beca37f"
+    }
+  },
+  "display_sets": {
+    "visual_test_selected": {
+      "index": "/root/data/experiments/TTSR-lowlight-block-amend/visual_test_selected/index.json",
+      "note": "Copies of official-test uint8 outputs from the selected checkpoints. Source images were not modified.",
+      "checkpoints": {
+        "lolv2_real": {
+          "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/short_ft_30ep/checkpoint_epoch_0024.pt",
+          "source_images": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/official_test_short_ft_30ep/epoch_0024/images_official_test",
+          "n": 100
+        },
+        "data1_huawei": {
+          "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/short_ft_30ep/checkpoint_epoch_0017.pt",
+          "source_images": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/official_test_short_ft_30ep/epoch_0017/images_official_test",
+          "n": 30
+        },
+        "data1_nikon": {
+          "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/short_ft_30ep/checkpoint_epoch_0010.pt",
+          "source_images": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/official_test_short_ft_30ep/epoch_0010/images_official_test",
+          "n": 20
+        }
+      },
+      "used_as_diagnostic_target": false,
+      "reason": "index names short_ft official-test exports; this audit does not treat them as the sample"
+    }
+  },
+  "files_before": {
+    "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt": "af31ff453c530f92ba1122790937c3c14389c08974108a27fc1ae171e71d0761",
+    "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/splits/split_val.json": "c9bcca1003669f94f960ad595b3553a6cd651490fa4f5bbfc39d4297720b9b6c",
+    "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/checkpoint_best_val_psnr.pt": "1119ec10a0a894a15f3bd92bb007156fff9e03b235fd3bc8db3fae55c1af4d4b",
+    "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/splits/split_val.json": "25d4088b47b2c47e8211e24ff9190978e788077c64ebaa91b4823a59e3a9e833",
+    "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/checkpoint_best_val_psnr.pt": "7f23b76ea8e34e94e6d139a752a2edc2079f4d60d966cae551cbe981b60928b6",
+    "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/splits/split_val.json": "46c489a3c5b8b49ee49c4d3ba44de033e063a3ebbd7dbf5059bfe080bf9df997"
+  },
+  "files_after_match": true
+}

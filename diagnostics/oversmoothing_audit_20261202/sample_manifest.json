@@ -1,0 +1,197 @@
+[
+  {
+    "dataset": "lolv2_real",
+    "samples": [
+      {
+        "dataset": "lolv2_real",
+        "id": "00223",
+        "sort_key": "023bfbb6a83a96b0406237d38a69331ded76302ec6535485fa05d3c1f4ab9674",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00223.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00223.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00223.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00265",
+        "sort_key": "03cb76f74f552c91e66a81e97b943c7a2272335dee13336f7ad0d94245a61dee",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00265.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00265.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00265.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00308",
+        "sort_key": "0df3b787f1746dd50b8342bb089d52a9fa00a9f86775fb6c721f9879323d6527",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00308.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00308.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00308.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00165",
+        "sort_key": "1479a38acd8f136fbc7ab1d076832ed3f6c703fe9efff0ff7a689a9555ae70c7",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00165.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00165.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00165.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00505",
+        "sort_key": "17cb52c77291643ccd0e1f7d56652e42253ec4babcddbf9ddbb854a08cad979d",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00505.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00505.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00505.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00141",
+        "sort_key": "188b491c06e2d673ae9a8c7eb66be9dc20e18bdd9300fcd3f5da1f2cd220c8a6",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00141.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00141.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00141.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00647",
+        "sort_key": "1a29a48f785128fe6d4e2766b1801b981e9d0309ced94d6b22a72bb9da013343",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00647.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00647.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00647.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00195",
+        "sort_key": "1abe044abd6e1d862f1a6041cb665288194dba87d075cd259ee8d0c1b56103b6",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00195.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00195.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00195.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00561",
+        "sort_key": "1fabb0832510389d8d0b522330f0d65112efe984c2b6481635610b97b790c355",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00561.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00561.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00561.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00070",
+        "sort_key": "223cd6559b6650aec63445b64ec93e920cd1cffca70b24c6c47541a2ea644f39",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00070.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00070.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00070.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00215",
+        "sort_key": "27b319447c8cd7c09cf2f797211b119466a429774afa6d9d372e9083da9703f9",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00215.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00215.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00215.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "lolv2_real",
+        "id": "00579",
+        "sort_key": "28b668f3c5b9f57b684f742092fc95e560a3e1921b3188394655cbb509dfe036",
+        "low": "/root/data/datasets/lol-v2-real/Train/Low/low00579.png",
+        "normal": "/root/data/datasets/lol-v2-real/Train/Normal/normal00579.png",
+        "ref": "/root/data/datasets/lol-v2-real/Train/nanobanana_ref_v2/low00579.png",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/checkpoint_best_val_psnr.pt"
+      }
+    ]
+  },
+  {
+    "dataset": "data1_huawei",
+    "samples": [
+      {
+        "dataset": "data1_huawei",
+        "id": "00743",
+        "sort_key": "05153d9558172f58c97be4e9f565256526dfc629f206c3a13778fb08ebc70f7e",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Low/00743.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Normal/00743.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/nanobanana_ref/00743.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "data1_huawei",
+        "id": "01933",
+        "sort_key": "0b615815d7f94b3abd7958d737fb5c3ff9aec975ad69bb8c20956db13bc2bb07",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Low/01933.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Normal/01933.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/nanobanana_ref/01933.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "data1_huawei",
+        "id": "00199",
+        "sort_key": "110de0bc81b0fc46e28e1ef08a60c814b74afbd41d91400198cd0feca76636bb",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Low/00199.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Normal/00199.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/nanobanana_ref/00199.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "data1_huawei",
+        "id": "00700",
+        "sort_key": "1a16d00a97f43db19f1fe629609cf8160acc0bbf14f43a0ea1b023c33d3f0e74",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Low/00700.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/Normal/00700.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_huawei/Train/nanobanana_ref/00700.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_huawei_partial_20261127/checkpoint_best_val_psnr.pt"
+      }
+    ]
+  },
+  {
+    "dataset": "data1_nikon",
+    "samples": [
+      {
+        "dataset": "data1_nikon",
+        "id": "1802",
+        "sort_key": "0447a715423b814e8107d299a464e935a0acddad2c1143e1f4fbd1e5ec4622f5",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Low/1802.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Normal/1802.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/nanobanana_ref/1802.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "data1_nikon",
+        "id": "1019",
+        "sort_key": "07bc2cc3c9d082f08b1554e7abf69035feadb97ff6caa10e5aeafd9a0fe65f3b",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Low/1019.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Normal/1019.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/nanobanana_ref/1019.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "data1_nikon",
+        "id": "1842",
+        "sort_key": "0edd43fca0366cfb06a2bb1ff135839d4b048aba109aa930abaa2f833ac6ad98",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Low/1842.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Normal/1842.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/nanobanana_ref/1842.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/checkpoint_best_val_psnr.pt"
+      },
+      {
+        "dataset": "data1_nikon",
+        "id": "1356",
+        "sort_key": "11f69db92e5e3b4c61762b7da9090b3b48bdb071797e91a0b726391f7391982c",
+        "low": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Low/1356.jpg",
+        "normal": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/Normal/1356.jpg",
+        "ref": "/root/data/experiments/TTSR-lowlight-block-amend/views/data1_nikon/Train/nanobanana_ref/1356.jpg",
+        "checkpoint": "/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_data1_nikon_partial_20261127/checkpoint_best_val_psnr.pt"
+      }
+    ]
+  }
+]
