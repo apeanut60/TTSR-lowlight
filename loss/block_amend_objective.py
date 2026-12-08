@@ -80,11 +80,9 @@ def compute_training_loss(
         terms['msgrad_s1_raw'] = parts_live['s1'].detach()
         terms['msgrad_combined_raw'] = parts_live['combined'].detach()
         terms['msgrad_weighted'] = weighted.detach()
+        terms['msgrad_raw_computed'] = True
     else:
         zero = sr.detach().new_zeros(())
-        terms['msgrad_s0_raw'] = zero
-        terms['msgrad_s1_raw'] = zero
-        terms['msgrad_combined_raw'] = zero
         terms['msgrad_weighted'] = zero
         if module is not None:
             with torch.no_grad():
@@ -92,7 +90,13 @@ def compute_training_loss(
             terms['msgrad_s0_raw'] = parked['s0'].detach()
             terms['msgrad_s1_raw'] = parked['s1'].detach()
             terms['msgrad_combined_raw'] = parked['combined'].detach()
-            terms['msgrad_weighted'] = zero
+            terms['msgrad_raw_computed'] = True
+        else:
+            # Not a measured zero. The training graph does not evaluate them.
+            terms['msgrad_s0_raw'] = None
+            terms['msgrad_s1_raw'] = None
+            terms['msgrad_combined_raw'] = None
+            terms['msgrad_raw_computed'] = False
 
     terms['total_loss'] = total.detach()
     probe = None

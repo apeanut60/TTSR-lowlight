@@ -380,6 +380,46 @@ def restoration_config_from_args(args) -> Dict[str, Any]:
     return validate_restoration_config(cfg)
 
 
+def reject_explicit_unbuildable(ns):
+    """Refuse a variant name this code cannot build. Do not fill defaults."""
+    variant = getattr(ns, 'model_variant', None)
+    if variant in (None, ''):
+        return ns
+    variant = str(variant).strip().lower()
+    if variant not in BUILDABLE_VARIANTS:
+        _not_buildable(variant)
+    return ns
+
+
+def apply_deprecated_aliases(ns, explicit: Optional[Set[str]] = None):
+    """Copy deprecated igab_* aliases onto neutral names. Do not fill defaults.
+
+    Resume and eval call this before the checkpoint is read so a legal FGRG
+    pack is not rejected as the v1 default.
+    """
+    get = _getter(ns)
+    for old, new in DEPRECATED_ALIASES.items():
+        old_v = get(old)
+        if old_v is None:
+            continue
+        warnings.warn(
+            '%s is a deprecated alias of %s (the block is LFCA, not IGAB); '
+            'use %s.' % (old, new, new), FutureWarning, stacklevel=2)
+        new_v = get(new)
+        if new_v is not None and _canon(new, new_v) != _canon(new, old_v):
+            raise ValueError(
+                'Conflicting %s=%r (deprecated alias) and %s=%r'
+                % (old, old_v, new, new_v))
+        setattr(ns, new, old_v)
+        if explicit is not None and old in explicit:
+            explicit.add(new)
+        if hasattr(ns, old):
+            delattr(ns, old)
+        if explicit is not None:
+            explicit.discard(old)
+    return ns
+
+
 def resolve_restoration_aliases(ns, explicit: Optional[Set[str]] = None):
     """In-place: write neutral names on ``ns`` and drop deprecated aliases.
 

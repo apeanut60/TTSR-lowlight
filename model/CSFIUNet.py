@@ -253,55 +253,27 @@ class CSFIUNet(nn.Module):
         self.skip_e0 = nn.Sequential(
             conv1x1(n_feats * 2, n_feats), nn.LeakyReLU(0.1))
 
-        self.conv11_head = conv3x3(n_feats + 256, n_feats)
-        self.conv22_head = conv3x3(n_feats + 128, n_feats)
-        self.ex12 = CrossScaleCSFI2(n_feats)
-        self.conv33_head = conv3x3(n_feats + 64, n_feats)
-        self.ex123 = CrossScaleCSFI3(n_feats)
-
-        # Soft init for reference injectors: near-identity when gate*head≈0.
-        for head in (self.conv11_head, self.conv22_head, self.conv33_head):
-            nn.init.zeros_(head.bias)
-            with torch.no_grad():
-                head.weight.mul_(0.01)
-
-        if layout == LAYOUT_LEGACY:
-            self._build_legacy_groups(
-                blocks, n_feats, res_scale, depth_coarse, depth_middle,
-                restoration_heads, restoration_ffn_expansion)
-        else:
-            self._build_fgrg_groups(
-                blocks, n_feats, res_scale, restoration_heads,
-                restoration_ffn_expansion)
-
         self.gain_estimator_name = str(gain_estimator).strip().lower()
         self.gain_forward_calls = 0
         self.collect_gain_diag = False
         self.last_gain_diag = None
         self.spatial_gain = None
         self.illumination_estimator = None
-        if layout == LAYOUT_FGRG:
-            if self.gain_estimator_name != 'multiscale_spatial_v1':
-                raise ValueError(
-                    '%s requires gain_estimator="multiscale_spatial_v1", got %r'
-                    % (MODEL_VARIANT_FGRG, gain_estimator))
-            self.model_variant = MODEL_VARIANT_FGRG
-            self.spatial_gain = self._make_spatial_gain(
-                gain_channels, gain_res_blocks, gain_attn_heads,
-                gain_attn_depth, gain_attn_ffn_expansion, gain_max_tokens,
-                gain_grid_policy)
-        elif self.gain_estimator_name == 'local_affine':
-            self.model_variant = MODEL_VARIANT
-            self.illumination_estimator = IlluminationEstimator(n_feats)
-        elif self.gain_estimator_name == 'multiscale_spatial_v1':
-            self.model_variant = 'csfi_lfca_mgain_topk_v2'
-            self.spatial_gain = self._make_spatial_gain(
-                gain_channels, gain_res_blocks, gain_attn_heads,
-                gain_attn_depth, gain_attn_ffn_expansion, gain_max_tokens,
-                gain_grid_policy)
+        gain_kwargs = dict(
+            gain_channels=gain_channels, gain_res_blocks=gain_res_blocks,
+            gain_attn_heads=gain_attn_heads, gain_attn_depth=gain_attn_depth,
+            gain_attn_ffn_expansion=gain_attn_ffn_expansion,
+            gain_max_tokens=gain_max_tokens, gain_grid_policy=gain_grid_policy)
+        if layout == LAYOUT_LEGACY:
+            # b122247 registration order. Adam state from packs saved before
+            # the FGRG refactor is positional, so this order is the contract.
+            self._register_legacy_order(
+                blocks, n_feats, res_scale, depth_coarse, depth_middle,
+                restoration_heads, restoration_ffn_expansion, gain_kwargs)
         else:
-            raise ValueError(
-                'Unknown gain_estimator %r' % (gain_estimator,))
+            self._register_fgrg_order(
+                blocks, n_feats, res_scale, restoration_heads,
+                restoration_ffn_expansion, gain_kwargs)
         self.merge_tail = MergeTail(n_feats)
         self.global_illum_head = GlobalIllumHead()
         self.ref_illum = RefIllumTransfer(pool=ref_illum_pool)
@@ -324,18 +296,49 @@ class CSFIUNet(nn.Module):
             max_tokens=int(gain_max_tokens),
             grid_policy=gain_grid_policy)
 
-    def _build_legacy_groups(
+    def _soft_init_inject_heads(self):
+        for head in (self.conv11_head, self.conv22_head, self.conv33_head):
+            nn.init.zeros_(head.bias)
+            with torch.no_grad():
+                head.weight.mul_(0.01)
+
+    def _register_gain(self, gain_kwargs):
+        if self.restoration_layout == LAYOUT_FGRG:
+            if self.gain_estimator_name != 'multiscale_spatial_v1':
+                raise ValueError(
+                    '%s requires gain_estimator="multiscale_spatial_v1", got %r'
+                    % (MODEL_VARIANT_FGRG, self.gain_estimator_name))
+            self.model_variant = MODEL_VARIANT_FGRG
+            self.spatial_gain = self._make_spatial_gain(**gain_kwargs)
+            return
+        if self.gain_estimator_name == 'local_affine':
+            self.model_variant = MODEL_VARIANT
+            self.illumination_estimator = IlluminationEstimator(self.n_feats)
+        elif self.gain_estimator_name == 'multiscale_spatial_v1':
+            self.model_variant = 'csfi_lfca_mgain_topk_v2'
+            self.spatial_gain = self._make_spatial_gain(**gain_kwargs)
+        else:
+            raise ValueError(
+                'Unknown gain_estimator %r' % (self.gain_estimator_name,))
+
+    def _register_legacy_order(
             self, blocks, n_feats, res_scale, depth_coarse, depth_middle,
-            restoration_heads, restoration_ffn_expansion):
+            restoration_heads, restoration_ffn_expansion, gain_kwargs):
+        """Register legacy modules in the b122247 constructor order."""
+        self.conv11_head = conv3x3(n_feats + 256, n_feats)
         self.RB11 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[1])])
         self.conv11_tail = conv3x3(n_feats, n_feats)
+        self.conv22_head = conv3x3(n_feats + 128, n_feats)
+        self.ex12 = CrossScaleCSFI2(n_feats)
         self.RB21 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[2])])
         self.RB22 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[2])])
         self.conv21_tail = conv3x3(n_feats, n_feats)
         self.conv22_tail = conv3x3(n_feats, n_feats)
+        self.conv33_head = conv3x3(n_feats + 64, n_feats)
+        self.ex123 = CrossScaleCSFI3(n_feats)
         self.RB31 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[3])])
         self.RB32 = nn.ModuleList(
@@ -345,12 +348,29 @@ class CSFIUNet(nn.Module):
         self.conv31_tail = conv3x3(n_feats, n_feats)
         self.conv32_tail = conv3x3(n_feats, n_feats)
         self.conv33_tail = conv3x3(n_feats, n_feats)
+        self._soft_init_inject_heads()
+        self._register_gain(gain_kwargs)
         self.coarse_freq_block = LFCA(
             n_feats, num_blocks=depth_coarse, heads=restoration_heads,
             ffn_expansion=restoration_ffn_expansion)
         self.middle_freq_block = LFCA(
             n_feats, num_blocks=depth_middle, heads=restoration_heads,
             ffn_expansion=restoration_ffn_expansion)
+
+    def _register_fgrg_order(
+            self, blocks, n_feats, res_scale, restoration_heads,
+            restoration_ffn_expansion, gain_kwargs):
+        """Keep the 774701e FGRG registration order."""
+        self.conv11_head = conv3x3(n_feats + 256, n_feats)
+        self.conv22_head = conv3x3(n_feats + 128, n_feats)
+        self.ex12 = CrossScaleCSFI2(n_feats)
+        self.conv33_head = conv3x3(n_feats + 64, n_feats)
+        self.ex123 = CrossScaleCSFI3(n_feats)
+        self._soft_init_inject_heads()
+        self._build_fgrg_groups(
+            blocks, n_feats, res_scale, restoration_heads,
+            restoration_ffn_expansion)
+        self._register_gain(gain_kwargs)
 
     def _build_fgrg_groups(
             self, blocks, n_feats, res_scale, restoration_heads,

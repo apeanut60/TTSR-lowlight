@@ -457,6 +457,7 @@ def resolved_config_from_args(args) -> Dict:
         'msgrad_w', 'loss_recipe', 'msgrad_version', 'msgrad_eps',
         'msgrad_scale_weights', 'msgrad_scale_normalize', 'msgrad_border',
         'msgrad_domain', 'msgrad_channels', 'msgrad_downsample',
+        'msgrad_recipe_source',
         'experiment_version', 'training_recipe', 'experiment_arm',
         'scheduler_kind', 'adapt_epochs', 'adapt_lr', 'source_lr_rate',
         'source_checkpoint', 'source_epoch', 'source_run_id',
@@ -516,11 +517,14 @@ def build_checkpoint_pack(
             raise RuntimeError(
                 'Refusing to write an FGRG checkpoint without %s'
                 % missing_layout)
+    from block_amend_optim import optimizer_param_manifest
+    manifest = optimizer_param_manifest(model, opt)
     return {
         'checkpoint_schema_version': CHECKPOINT_SCHEMA_VERSION,
         'model_variant': config['model_variant'],
         'model_state_dict': model_sd,
         'optimizer_state_dict': opt.state_dict(),
+        'optimizer_param_manifest': manifest,
         'scheduler_state_dict': sched.state_dict(),
         'epoch': int(epoch),
         'global_step': int(global_step),

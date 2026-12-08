@@ -7,11 +7,13 @@ GT never enters the reference path. See docs/BLOCK_AMEND_TRAINING_BASELINE.md.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
 import platform
 import random
+import shutil
 import subprocess
 import sys
 import uuid
@@ -38,8 +40,8 @@ from dataset.block_amend_lolv2 import (
 )
 from model.TTSREnhance import TTSREnhance
 from model.restoration_config import (
-    RESTORATION_DEFAULTS, reject_legacy_igab_state,
-    require_model_variant, resolve_restoration_aliases,
+    RESTORATION_DEFAULTS, apply_deprecated_aliases, reject_explicit_unbuildable,
+    reject_legacy_igab_state, require_model_variant, resolve_restoration_aliases,
 )
 from model.weight_init import apply_init_mode, load_strict_state, log_param_groups
 from model.tiled_infer import tiled_forward
@@ -141,6 +143,9 @@ def build_parser():
     p = argparse.ArgumentParser(description='block-amend CSFI baseline')
     p.add_argument('--mode', type=str, required=True,
                    choices=['preflight', 'train', 'resume', 'eval'])
+    p.add_argument('--require_model_variant', type=str, default='',
+                   help='After a checkpoint is read, refuse unless its variant '
+                        'equals this value. Does not override the saved config.')
     p.add_argument('--dataset_dir', type=str,
                    default='/root/data/datasets/lol-v2-real')
     p.add_argument('--train_ref_subdir', type=str, default='nanobanana_ref_v2')
@@ -261,7 +266,21 @@ def make_args(cli) -> SimpleNamespace:
     d['dataset'] = 'block_amend_lolv2'
     d['logger_name'] = 'block_amend'
     d['metric_protocol'] = PROTOCOL_NAME
-    return SimpleNamespace(**d)
+    from loss.multiscale_gradient_loss import bind_msgrad_recipe
+    args = SimpleNamespace(**d)
+    bind_msgrad_recipe(args)
+    return args
+
+
+def _assert_required_variant(pack, cli):
+    required = getattr(cli, 'require_model_variant', '') or ''
+    if not required:
+        return
+    got = pack.get('model_variant') or (pack.get('config') or {}).get('model_variant')
+    if got != required:
+        raise SystemExit(
+            'checkpoint model_variant %r is not the required %r'
+            % (got, required))
 
 
 def _refuse_generic_msgrad(args):
@@ -316,14 +335,17 @@ def build_optimizer(model, args):
     groups = []
     main_params = [p for p in wrap.MainNet.parameters() if p.requires_grad]
     if main_params:
-        groups.append({'params': main_params, 'lr': args.lr_rate})
+        groups.append({
+            'params': main_params, 'lr': args.lr_rate, 'role': 'MainNet'})
     if wrap.RefCorrection is not None:
         rc = [p for p in wrap.RefCorrection.parameters() if p.requires_grad]
         if rc:
-            groups.append({'params': rc, 'lr': args.lr_rate})
+            groups.append({
+                'params': rc, 'lr': args.lr_rate, 'role': 'RefCorrection'})
     lte = [p for p in wrap.LTE.parameters() if p.requires_grad]
     if lte:
-        groups.append({'params': lte, 'lr': args.lr_rate_lte})
+        groups.append({
+            'params': lte, 'lr': args.lr_rate_lte, 'role': 'LTE'})
     if not groups:
         raise RuntimeError('No trainable parameters')
     seen = set()
@@ -353,6 +375,53 @@ def _load_locked_split(split_dir, args, require_files=True):
     return train_items, val_items, identity
 
 
+def _sha256_file(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def adopt_explicit_split(args, source_dir: str, logger):
+    """Copy a validated split into this run after the fresh-dir check.
+
+    The source directory stays read-only. Membership is the source manifest,
+    not a new scan.
+    """
+    source_dir = os.path.abspath(source_dir)
+    dest = os.path.abspath(os.path.join(args.save_dir, 'splits'))
+    if os.path.realpath(source_dir) == os.path.realpath(dest):
+        raise RuntimeError(
+            'explicit split_dir is the new run directory; refusing to use the '
+            'source as a writable split')
+    train_src = os.path.join(source_dir, 'split_train.json')
+    val_src = os.path.join(source_dir, 'split_val.json')
+    train_hash = _sha256_file(train_src)
+    val_hash = _sha256_file(val_src)
+    _train_items, _val_items, identity = _load_locked_split(source_dir, args)
+    os.makedirs(dest)
+    shutil.copyfile(train_src, os.path.join(dest, 'split_train.json'))
+    shutil.copyfile(val_src, os.path.join(dest, 'split_val.json'))
+    if _sha256_file(train_src) != train_hash or _sha256_file(val_src) != val_hash:
+        raise RuntimeError('source split bytes changed while they were copied')
+    record = {
+        'source_split_dir': source_dir,
+        'split_train_sha256': train_hash,
+        'split_val_sha256': val_hash,
+        'split_identity': identity,
+        'priority': 'explicit_split',
+    }
+    with open(os.path.join(dest, 'split_source.json'), 'w') as handle:
+        json.dump(record, handle, indent=2)
+        handle.write('\n')
+    args.split_dir = dest
+    logger.info(
+        'Explicit split copied from %s into %s (%s)'
+        % (source_dir, dest, json.dumps(identity)))
+    return identity
+
+
 def prepare_data(args, logger, mode, explicit_split_dir: bool):
     """Create or load locked train/val. Never re-split on resume."""
     split_dir = args.split_dir or os.path.join(args.save_dir, 'splits')
@@ -371,6 +440,10 @@ def prepare_data(args, logger, mode, explicit_split_dir: bool):
             raise RuntimeError(
                 '--split_dir was set but manifests missing at %s' % split_dir)
         train_items, val_items, identity = _load_locked_split(split_dir, args)
+        if getattr(args, 'allow_partial_coverage', False):
+            logger.info(
+                'explicit split decides membership; partial coverage does not '
+                'add or remove samples')
         logger.info('Using explicit split_dir: %s' % json.dumps(identity))
     elif mode == 'train' and have and not explicit_split_dir:
         # save_dir/splits already exists under a fresh empty check — rare
@@ -551,6 +624,61 @@ def _assert_best_identity_safe(save_dir, pack, logger):
                 % (on_disk, best.get('best_epoch')))
 
 
+TERM_KEYS = (
+    'l1_raw', 'l1_weighted', 'ms_ssim_raw', 'ms_ssim_weighted',
+    'msgrad_s0_raw', 'msgrad_s1_raw', 'msgrad_combined_raw',
+    'msgrad_weighted', 'total_loss')
+
+
+def update_term_sums(term_sums, terms, batch_size, keys=TERM_KEYS):
+    """Add one batch. ``None`` means the term was not computed."""
+    batch_size = int(batch_size)
+    if term_sums is None:
+        term_sums = {}
+        for key in keys:
+            value = terms[key]
+            term_sums[key] = None if value is None else value.detach() * batch_size
+        return term_sums
+    for key in keys:
+        value = terms[key]
+        if value is None:
+            if term_sums[key] is not None:
+                raise RuntimeError(
+                    'loss term %s was computed in one batch and not another' % key)
+        else:
+            if term_sums[key] is None:
+                raise RuntimeError(
+                    'loss term %s was missing in one batch and computed in another' % key)
+            term_sums[key] = term_sums[key] + value.detach() * batch_size
+    return term_sums
+
+
+def term_means(term_sums, n_samples):
+    n_samples = int(n_samples)
+    if n_samples <= 0:
+        raise RuntimeError('epoch used no samples')
+    return {
+        key: (None if acc is None else float(acc / n_samples))
+        for key, acc in term_sums.items()
+    }
+
+
+def write_epoch_metrics(save_dir, record):
+    """Atomic epoch record. A second write of the same epoch is refused."""
+    epoch = int(record['epoch'])
+    path = os.path.join(save_dir, 'train_metrics_ep%05d.json' % epoch)
+    if os.path.isfile(path):
+        raise RuntimeError(
+            'train_metrics_ep%05d.json already exists; refusing to record '
+            'epoch %d a second time' % (epoch, epoch))
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as handle:
+        json.dump(record, handle, indent=2)
+        handle.write('\n')
+    os.replace(tmp, path)
+    return path
+
+
 def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
                train_set, train_gen, val_gen, split_identity, run_id,
                start_epoch=1, global_step=0, best_psnr=-1.0, best_epoch=0):
@@ -565,6 +693,9 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
         model.train()
         logger.info('Epoch %d lr=%e' % (epoch, opt.param_groups[0]['lr']))
         n_batches = 0
+        n_samples = 0
+        term_sums = None
+        lr_used = [float(g['lr']) for g in opt.param_groups]
         for i_batch, batch in enumerate(train_loader):
             opt.zero_grad(set_to_none=True)
             lr = batch['LR'].to(device)
@@ -575,14 +706,18 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
             sid = batch.get('id', '?')
             sr, *_ = model(lr=lr, lrsr=lrsr, ref=ref, refsr=refsr)
             # Same objective the v3 pair calls. msgrad_w=0 keeps the old graph.
-            loss, _terms, _probe = backward_training_loss(
+            loss, terms, _probe = backward_training_loss(
                 model, sr, hr, loss_all, args, epoch, i_batch + 1, sid)
             opt.step()
+            bs = int(hr.shape[0])
+            term_sums = update_term_sums(term_sums, terms, bs)
+            n_samples += bs
             global_step += 1
             n_batches += 1
             if (i_batch + 1) % args.print_every == 0:
-                logger.info('epoch %d batch %d loss %.6f'
-                            % (epoch, i_batch + 1, float(loss)))
+                weighted = terms['msgrad_weighted']
+                logger.info('epoch %d batch %d loss %.6f msgrad_weighted %.6f'
+                            % (epoch, i_batch + 1, float(loss), float(weighted)))
 
         if n_batches == 0:
             raise RuntimeError(
@@ -591,6 +726,30 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
 
         # Scheduler once per completed epoch after optimizer updates.
         sched.step()
+        lr_next = [float(g['lr']) for g in opt.param_groups]
+        means = term_means(term_sums, n_samples)
+        record = {
+            'epoch': int(epoch),
+            'global_step': int(global_step),
+            'num_batches': int(n_batches),
+            'num_samples_used': int(n_samples),
+            'lr_used_this_epoch': lr_used,
+            'lr_next_epoch': lr_next,
+            'model_variant': getattr(args, 'model_variant', None),
+            'restoration_layout': getattr(args, 'restoration_layout', None),
+            'loss_recipe': getattr(args, 'loss_recipe', None),
+            'msgrad_w': float(getattr(args, 'msgrad_w', 0.0) or 0.0),
+            'msgrad_recipe_source': getattr(args, 'msgrad_recipe_source', None),
+            'run_id': run_id,
+            'terms': means,
+        }
+        write_epoch_metrics(args.save_dir, record)
+        logger.info(
+            'epoch %d mean_loss %.6f msgrad_weighted %s samples %d'
+            % (epoch, means['total_loss'],
+               'null' if means['msgrad_weighted'] is None
+               else '%.6f' % means['msgrad_weighted'],
+               n_samples))
 
         did_val = (epoch % args.val_every == 0)
         if did_val:
@@ -642,11 +801,16 @@ def main(argv=None):
     parser = build_parser()
     cli = parser.parse_args(argv)
     root = os.path.dirname(os.path.abspath(__file__))
-    # Neutral restoration names on the CLI namespace; deprecated igab_* aliases
-    # warn, conflict with an explicit neutral option is an error, and an
-    # explicit alias counts as an explicit neutral option for resume locking.
+    # Deprecated igab_* aliases are syntax and can be resolved before a pack
+    # is read. Model defaults and conflict checks for resume/eval wait until
+    # the checkpoint identity is known, so a legal FGRG pack is not judged as
+    # the v1 default.
     try:
-        resolve_restoration_aliases(cli, explicit)
+        if cli.mode in ('resume', 'eval'):
+            apply_deprecated_aliases(cli, explicit)
+            reject_explicit_unbuildable(cli)
+        else:
+            resolve_restoration_aliases(cli, explicit)
     except ValueError as e:
         raise SystemExit(str(e))
 
@@ -664,8 +828,11 @@ def main(argv=None):
         raw = load_local_checkpoint(cli.resume_checkpoint)
         require_resume_fields(raw, cli.resume_checkpoint)
         refuse_generic_resume_of_v3(raw)
+        _assert_required_variant(raw, cli)
         args, applied = merge_resume_config(
             raw['config'], cli, explicit, BASELINE_FIXED)
+        from loss.multiscale_gradient_loss import bind_msgrad_recipe
+        bind_msgrad_recipe(args, raw.get('config') or {})
         args.resume_checkpoint = cli.resume_checkpoint
         args.save_dir = cli.save_dir
         if 'dataset_dir' in explicit:
@@ -696,8 +863,11 @@ def main(argv=None):
                 'behavior config (%s).' % cli.model_path)
         # Other variants (IGAB) are refused before a model is built.
         require_model_variant(raw, cli.model_path)
+        _assert_required_variant(raw, cli)
         args, applied = merge_resume_config(
             raw['config'], cli, explicit, BASELINE_FIXED)
+        from loss.multiscale_gradient_loss import bind_msgrad_recipe
+        bind_msgrad_recipe(args, raw.get('config') or {})
         args.model_path = cli.model_path
         args.mode = 'eval'
         args.eval_split = cli.eval_split
@@ -713,6 +883,11 @@ def main(argv=None):
     else:
         args = make_args(cli)
         applied = {}
+        if getattr(cli, 'require_model_variant', ''):
+            if args.model_variant != cli.require_model_variant:
+                raise SystemExit(
+                    'resolved model_variant %s is not required %s'
+                    % (args.model_variant, cli.require_model_variant))
         if args.mode == 'train':
             _refuse_generic_msgrad(args)
             ensure_save_dir_fresh(args.save_dir)
@@ -744,11 +919,32 @@ def main(argv=None):
 
     if args.mode == 'preflight':
         logger.info('Preflight only — no training')
+        explicit_split = 'split_dir' in explicit and bool(cli.split_dir)
+        if explicit_split and args.allow_partial_coverage:
+            logger.info(
+                'explicit split decides membership; partial coverage does not '
+                'add or remove samples')
         logger.info('Coverage mode: %s' % (
-            'explicit partial coverage' if args.allow_partial_coverage
-            else 'strict coverage'))
+            'explicit split' if explicit_split else (
+                'explicit partial coverage' if args.allow_partial_coverage
+                else 'strict coverage')))
         logger.info('Python %s  PyTorch %s' % (sys.version.split()[0], torch.__version__))
-        if args.allow_partial_coverage:
+        if explicit_split:
+            train_items, val_items, identity = _load_locked_split(
+                args.split_dir, args)
+            report = {
+                'priority': 'explicit_split',
+                'split_dir': os.path.abspath(args.split_dir),
+                'split_identity': identity,
+                'train_count': len(train_items),
+                'val_count': len(val_items),
+                'config': resolved_config_from_args(args),
+            }
+            with open(os.path.join(args.save_dir, 'preflight_split.json'), 'w') as handle:
+                json.dump(report, handle, indent=2)
+                handle.write('\n')
+            logger.info('Preflight explicit split %s' % json.dumps(identity))
+        elif args.allow_partial_coverage:
             cov = write_coverage_manifests(
                 args.dataset_dir, os.path.join(args.save_dir, 'coverage'),
                 subset='real', ref_subdir=args.train_ref_subdir,
@@ -759,11 +955,16 @@ def main(argv=None):
                 args.dataset_dir, 'Train', subset='real',
                 ref_subdir=args.train_ref_subdir, require_all=True)
             logger.info('Train triplets ok=%d missing_ref=%d' % (len(ok), len(missing)))
-        test_ok, test_miss = collect_triplets(
-            args.dataset_dir, 'Test', subset='real',
-            ref_subdir=args.test_ref_subdir, require_all=False)
-        logger.info('Test triplets available=%d missing_ref=%d'
-                    % (len(test_ok), len(test_miss)))
+        # FGRG preflight checks the train split only. Official Test is not
+        # part of this training entry.
+        if args.model_variant != 'csfi_fgrg_mgain_topk_v3' and not explicit_split:
+            test_ok, test_miss = collect_triplets(
+                args.dataset_dir, 'Test', subset='real',
+                ref_subdir=args.test_ref_subdir, require_all=False)
+            logger.info('Test triplets available=%d missing_ref=%d'
+                        % (len(test_ok), len(test_miss)))
+        else:
+            logger.info('Preflight skips Official Test')
         model = build_model(args, device)
         apply_init_mode(model, args, device=device, logger=logger)
         log_param_groups(model, logger)
@@ -824,6 +1025,8 @@ def main(argv=None):
 
     # ---------- train / resume training ----------
     explicit_split = 'split_dir' in explicit and bool(cli.split_dir)
+    if args.mode == 'train' and explicit_split:
+        adopt_explicit_split(args, cli.split_dir, logger)
     (train_loader, val_loader, train_set, val_set,
      train_items, val_items, split_dir, identity,
      train_gen, val_gen) = prepare_data(
@@ -837,10 +1040,12 @@ def main(argv=None):
         load_strict_state(model, args.resume_checkpoint, device=device,
                           logger=logger, mode='resume', preloaded=raw)
         opt, sched = build_optimizer(model, args)
-        # Adam.load_state_dict places momentum on the parameter device and
-        # leaves ``step`` where this PyTorch stored it. Do not .cuda() the
-        # whole optimizer state.
-        opt.load_state_dict(raw['optimizer_state_dict'])
+        # Moments are matched to parameter identity before any step. The
+        # pack stays on CPU; load moves each tensor onto its parameter.
+        from block_amend_optim import restore_optimizer_state
+        profile = restore_optimizer_state(
+            model, opt, raw['optimizer_state_dict'], raw)
+        logger.info('Restored Adam state via %s' % profile)
         sched.load_state_dict(raw['scheduler_state_dict'])
         # RNG last, after every construction that consumes randomness, and
         # before train_loop creates the next iterator.

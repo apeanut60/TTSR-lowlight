@@ -533,7 +533,9 @@ def derive_arm(source, arm: str, arm_dir: str, device, *, num_workers: int = 4):
         preloaded=source['pack'])
     # Moments before the lr edit, so the test can see they survive.
     opt, _unused_step = build_optimizer(model, args)
-    opt.load_state_dict(source['pack']['optimizer_state_dict'])
+    from block_amend_optim import restore_optimizer_state
+    restore_optimizer_state(
+        model, opt, source['pack']['optimizer_state_dict'], source['pack'])
     moments_before = _moment_list(opt.state_dict())
     sched = ConstantLRSchedule(opt, ADAPT_LR)
     moments_after = _moment_list(opt.state_dict())
@@ -984,7 +986,9 @@ def _open_for_train(arm_dir, arm, device, which: str):
     model = build_model(args, device)
     load_strict_state(model, path, device=device, mode='resume', preloaded=pack)
     opt, _unused = build_optimizer(model, args)
-    opt.load_state_dict(pack['optimizer_state_dict'])
+    from block_amend_optim import restore_optimizer_state
+    restore_optimizer_state(
+        model, opt, pack['optimizer_state_dict'], pack)
     sched = ConstantLRSchedule(opt, float(cfg['adapt_lr']))
     sched.load_state_dict(pack['scheduler_state_dict'])
     train_items, val_items, identity = _load_locked_split(args.split_dir, args)

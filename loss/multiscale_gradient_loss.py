@@ -157,6 +157,55 @@ class MultiScaleSignedGradientLoss(nn.Module):
         return 0.5 * (self._rho(ex).mean() + self._rho(ey).mean())
 
 
+def _recipe_matches(key, got, expected) -> bool:
+    if key == 'msgrad_scale_weights':
+        return [float(v) for v in got] == [float(v) for v in expected]
+    if isinstance(expected, float):
+        return abs(float(got) - float(expected)) == 0.0
+    if isinstance(expected, bool):
+        return bool(got) is bool(expected)
+    return got == expected
+
+
+def _recipe_json(expected):
+    if isinstance(expected, (list, tuple)):
+        return [float(v) if isinstance(v, (int, float)) else v for v in expected]
+    return expected
+
+
+def bind_msgrad_recipe(args, recorded=None) -> str:
+    """Put the fixed gradient recipe on ``args``.
+
+    A checkpoint field that disagrees with the fixed definition is refused.
+    Fields the checkpoint never stored are filled from that definition and
+    marked as resolved, not as values that were already in the file.
+    """
+    recorded = recorded if isinstance(recorded, dict) else None
+    for key, expected in MSGRAD_RECIPE.items():
+        if recorded is not None and key in recorded and recorded[key] not in (None, ''):
+            if not _recipe_matches(key, recorded[key], expected):
+                raise RuntimeError(
+                    'checkpoint %s=%r does not match the fixed gradient recipe %r'
+                    % (key, recorded[key], expected))
+        else:
+            current = getattr(args, key, None)
+            if current not in (None, ''):
+                if not _recipe_matches(key, current, expected):
+                    raise RuntimeError(
+                        'msgrad config %s=%r does not match the fixed recipe %r'
+                        % (key, current, expected))
+        setattr(args, key, _recipe_json(expected))
+    if recorded is None:
+        source = 'fixed_recipe_v1'
+    elif any(key not in recorded or recorded.get(key) in (None, '')
+             for key in MSGRAD_RECIPE):
+        source = 'resolved_from_historical_fixed_recipe'
+    else:
+        source = 'checkpoint'
+    args.msgrad_recipe_source = source
+    return source
+
+
 def assert_recipe(args) -> None:
     """Reject a config that disagrees with the fixed v3 gradient definition.
 

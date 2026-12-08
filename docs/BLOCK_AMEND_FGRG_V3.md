@@ -172,33 +172,96 @@ python3 tests/smoke_fgrg_gpu.py
 
 ## 命令
 
-脚本只在显式传入子命令时才执行。不带参数时只打印命令。
-
-Preflight：
+脚本只在显式传入子命令时才执行。不带参数时只打印帮助。下面使用已经存在的 Real v2 固定划分。preflight 和 train 的目录不同。这些命令本轮没有执行。
 
 ```bash
-bash train/train_block_amend_fgrg_v3.sh preflight
-```
+SPLIT=/root/data/experiments/TTSR-lowlight-block-amend/csfi_lfca_mgain_topk_v2_lolv2_partial_20261127/splits
+ROOT=/root/data/experiments/TTSR-lowlight-block-amend
+RUN=csfi_fgrg_mgain_topk_v3_lolv2_real_split
 
-Fresh training（新目录，不加载旧主干，不跑 Test，不串联别的实验）：
+SPLIT_DIR="$SPLIT" \
+PREFLIGHT_DIR="$ROOT/${RUN}_preflight" \
+  bash train/train_block_amend_fgrg_v3.sh preflight
 
-```bash
-bash train/train_block_amend_fgrg_v3.sh train
-```
+SPLIT_DIR="$SPLIT" \
+SAVE_DIR="$ROOT/$RUN" \
+  bash train/train_block_amend_fgrg_v3.sh train
 
-同架构 resume（checkpoint 必须已经是 `csfi_fgrg_mgain_topk_v3`）：
-
-```bash
-RESUME_CHECKPOINT=/path/to/checkpoint_last.pt \
+RESUME_CHECKPOINT="$ROOT/$RUN/checkpoint_last.pt" \
   bash train/train_block_amend_fgrg_v3.sh resume
-```
 
-内部验证（val split，不是 Official Test）：
-
-```bash
-MODEL_PATH=/path/to/checkpoint_best_val_psnr.pt \
-SPLIT_DIR=/path/to/that_run/splits \
+MODEL_PATH="$ROOT/$RUN/checkpoint_best_val_psnr.pt" \
+VAL_DIR="$ROOT/$RUN/val_internal" \
   bash train/train_block_amend_fgrg_v3.sh val
 ```
 
-这些命令本轮只准备，不执行正式训练。
+resume 和 val 不传 fresh 的数据根目录。val 使用该 run 自己的内部 val。只有需要换路径时才额外设置 `DATA`、`TRAIN_REF` 或 `SPLIT_DIR`。
+
+## 工程修复
+
+审查基点是 `774701e`（v3-FGRG）。这一轮只修启动契约、legacy Adam 顺序、固定划分和梯度配方记录。网络、梯度公式、默认权重 0.1、batch、crop、Adam 和 StepLR 都没有改。MainNet 默认参数量仍是 4,327,576。上面的显存数字来自上一轮，本轮没有重测。
+
+### 启动脚本
+
+`train/train_block_amend_fgrg_v3.sh` 不再传 `--num_res_blocks`、`--n_feats`、`--res_scale`。这三个值留在 `BASELINE_FIXED`，解析结果是 `8+8+4+2`、`64`、`1.0`。
+
+四种模式分开传参：
+
+- preflight 和 train 传入新架构、loss 和训练设置。输出目录分开：preflight 用 `PREFLIGHT_DIR`，默认是训练目录名加 `_preflight`。
+- resume 只传 checkpoint、保存目录，以及调用者真正设置过的路径或运维变量。
+- val 只传 `model_path`、`eval_split=val`、输出目录，以及同样的显式覆盖。
+- `DATA` 这类变量只有在调用前已经设置时才进入 resume/val。脚本内部的 fresh 默认路径不会把另一次 run 改指到 Real。
+- `--require_model_variant csfi_fgrg_mgain_topk_v3` 在读完 checkpoint 之后核对身份，不改写保存的配置。
+- 无子命令只打印帮助。`ALLOW_PARTIAL_COVERAGE` 不是 0 或 1 时在进入 Python 前返回非零。解释器不存在时直接失败。
+
+resume 和 eval 在读 pack 之前只处理废弃的 `igab_*` 别名，以及明确写出来且当前代码不能构建的 `model_variant`。模型默认值和冲突检查使用 checkpoint 里的身份。
+
+### legacy optimizer 顺序
+
+`csfi_lfca_v1` 和 `csfi_lfca_mgain_topk_v2` 恢复 `b122247` 的注册顺序：共享编码器之后是 `conv11_head`、`RB11`、`conv11_tail`，然后下一尺度的 head，增益头在两处外挂 LFCA 之前，最后是 MergeTail 和两个可选头。FGRG 仍按 `774701e` 的六组顺序注册，计算图没有改。
+
+新保存的 pack 增加 `optimizer_param_manifest`，`version` 为 1。名字来自 optimizer 里的 Parameter 到 `named_parameters()` 的对应关系，顺序与每个 `param_group` 相同。buffer 不计入。恢复时先核对接组名字、顺序和 shape，再 `load_state_dict`。Adam 的 `exp_avg` 和 `exp_avg_sq` 按参数 shape 检查。`step` 是标量。还没有梯度、因此没有 state 的参数不视为损坏。
+
+没有这份清单的历史 pack 不按 commit 字符串猜测：
+
+| 来源 | 处理 |
+| --- | --- |
+| moment shape 序列只符合 `legacy_b122247` | 按该名字顺序重排后恢复 |
+| 只符合 `774701e` 重排后的 legacy 顺序 | 按该名字顺序重排后恢复 |
+| FGRG，且 shape 序列符合当前六组顺序 | 按该顺序恢复 |
+| optimizer state 为空 | 直接加载，没有可错配的动量 |
+| 同时符合多个顺序，或哪一个都不符合 | 在 `optimizer.step` 之前拒绝恢复。模型权重仍可 strict load 做推理 |
+
+`774701e` 期间如果实际跑过重排后的 legacy 代码，它的 pack 没有清单，但 shape 序列能唯一对上 `legacy_774701e_reordered`。对不上或同时对上两个顺序时拒绝，不按 shape 猜同名替代。原始 checkpoint 不改写。
+
+### 固定划分
+
+`SPLIT_DIR` 会传成 `--split_dir`。显式清单决定成员：不重新扫描参考目录，不因为新参考扩大，也不因为缺参考缩小。清单内文件缺失则报错，不退回 fresh 扫描。
+
+fresh 的非空目录检查通过之后，才把已核验清单复制到新 run 的 `splits/`，并写 `split_source.json`（来源路径、两个源文件的 sha256、清单身份）。源目录只读。resume 使用本 run 的清单并核对 `split_identity`。
+
+`ALLOW_PARTIAL_COVERAGE=1` 只在没有显式 split 时生效，并且只排除缺参考。缺 GT、重复 ID 和配对错误仍然报错。两者同时给出时，split 优先，日志写明 partial 不增删成员。FGRG preflight 与 train 使用同一套解析，不扫描 Official Test。
+
+### 梯度配方和分项日志
+
+构建 loss、写 run metadata 和保存 checkpoint 之前调用 `bind_msgrad_recipe`。`msgrad_w=0.1` 时写入固定配方：`epsilon=1e-3`，尺度权重 `[1.0, 0.5]`，`normalize=true`，`border=3`，`domain=raw_01`，`channels=rgb`，`downsample=binomial5_then_stride2`，`msgrad_version=signed_rgb_sobel_binomial2_v1`。
+
+没有 `msgrad_w` 的旧 pack 保持权重 0 和旧 loss。已经写了 `msgrad_w=0.1` 和固定 `loss_recipe`、但缺部分配方字段的 pack，只按这份已知定义补齐，并记 `msgrad_recipe_source=resolved_from_historical_fixed_recipe`。已有字段和固定定义冲突则拒绝。新 pack 的来源记为 `fixed_recipe_v1`。
+
+每个完成的 epoch 原子写入 `train_metrics_epXXXXX.json`。分项按 batch 样本数加权，epoch 末一次读回。`lr_used_this_epoch` 是 `scheduler.step` 之前的学习率，`lr_next_epoch` 是之后的。`msgrad_w=0` 且没有计算 raw 梯度项时，这些 raw 字段是 JSON `null`，加权贡献记 0。同一 epoch 的文件已存在时拒绝再写，避免 resume 把该轮计两次。
+
+### 本轮测试
+
+环境：conda `ttsr`，Python 3.10.20，PyTorch 1.12.1+cu113。GPU 当时空闲，但工程路径用的是 CPU 和 LTE stub。没有启动正式训练，也没有重测上一轮的显存。
+
+```
+python tests/test_fgrg_engineering.py
+```
+
+其中四类脚本子命令都通过真实 parser；b122247 的 v1/v2（含 `freeze_stages=stage1` 和独立 RefCorrection 组）以及 `774701e` 重排 legacy 状态都能恢复并完成下一步更新；来源不明或同时符合两个顺序的 Adam 状态在 step 之前被拒绝。显式 split、缺清单内参考、split 身份冲突、partial 只删缺参考、缺 GT 拒绝，都在临时数据上通过。梯度配方进入 checkpoint，冲突字段被拒绝，权重只乘一次。
+
+正式 main 路径用标注过的微型 FGRG（`n_feats=16`，`2+2+2+2`，LTE stub，合成图）走完 preflight、1 个 epoch、resume、内部 val。默认宽度 4,327,576 由 `tests/test_csfi_fgrg_v3.py` 的参数核算对过，没有用这个宽度做 CPU 短训。
+
+相关旧测试通过：`test_fgrg.py`、`test_csfi_fgrg_v3.py`、`test_multiscale_gradient_loss.py`、`test_v3_msgrad_pair.py`、`test_mgain_topk_v2.py`（v2 主干仍是 4,116,372）、`test_csfi_unet_stage_a.py`、`test_block_amend_round2.py`、`test_block_amend_round3.py`（含一次真实 CUDA resume smoke）、`test_block_amend_baseline.py`、`test_block_amend_lfca.py`。`test_tiled_blending.py` 没有 `__main__`，五个测试函数单独调用后通过。`test_block_amend_lfca.py` 第一次失败是因为 resume 在读 pack 前不再把非法 variant 填成 v1，显式的 `csfi_igab_v0` 当时变成了锁定冲突而不是 `SystemExit`；补上“显式且当前不能构建的 variant 直接拒绝”之后，该文件通过。
+
+
