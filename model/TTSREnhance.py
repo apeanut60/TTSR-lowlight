@@ -101,7 +101,11 @@ class TTSREnhance(nn.Module):
                 gain_attn_depth=rcfg['gain_attn_depth'],
                 gain_attn_ffn_expansion=rcfg['gain_attn_ffn_expansion'],
                 gain_max_tokens=rcfg['gain_max_tokens'],
-                gain_grid_policy=rcfg['gain_grid_policy'])
+                gain_grid_policy=rcfg['gain_grid_policy'],
+                restoration_layout=rcfg.get(
+                    'restoration_layout', 'legacy_rg_lfca_v1'),
+                fgrg_lfca_depth=rcfg.get('fgrg_lfca_depth', 1),
+                fgrg_split=rcfg.get('fgrg_split', 'balanced'))
             match_kwargs = dict(
                 matching_mode=rcfg['matching_mode'],
                 match_topk=rcfg['match_topk'],

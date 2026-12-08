@@ -27,8 +27,8 @@ from block_amend_ckpt import (
     CHECKPOINT_SCHEMA_VERSION, LOCKED_CONFIG_KEYS, RESUME_ALLOWED_OVERRIDES,
     atomic_torch_save, build_checkpoint_pack, capture_rng_state,
     check_grad_finite, explicit_cli_dests, load_local_checkpoint,
-    merge_resume_config, require_resume_fields, resolved_config_from_args,
-    restore_rng_state,
+    merge_resume_config, refuse_generic_resume_of_v3, require_resume_fields,
+    resolved_config_from_args, restore_rng_state,
 )
 from dataset.block_amend_lolv2 import (
     REFERENCE_SOURCE, BlockAmendEvalSet, BlockAmendTrainSet, assert_split_identity,
@@ -46,6 +46,7 @@ from model.tiled_infer import tiled_forward
 from utils_metrics_block_amend import (
     PROTOCOL_NAME, metrics_rgb_float_clipped_v1, to_uint8_png,
 )
+from loss.block_amend_objective import backward_training_loss
 from loss.loss_enhance import get_loss_dict_enhance
 from utils import Logger
 
@@ -108,6 +109,11 @@ BASELINE_FIXED = dict(
     exposure_w=0.0,
     illum_match_w=0.0,
     ref_correct_w=0.0,
+    # Historical objective. A non-zero value is not a generic-train flag;
+    # v3 arms set it only in the pair entry. Missing keys on old packs are
+    # filled back to this off state (see apply_absent_v3_loss).
+    msgrad_w=0.0,
+    loss_recipe='l1_msssim_v1',
 )
 
 
@@ -176,8 +182,14 @@ def build_parser():
                    help='Not supported for epoch-aware aug; will error if set')
     # Model identity. None = baseline default (see RESTORATION_DEFAULTS).
     p.add_argument('--model_variant', type=str, default=None,
-                   help='csfi_lfca_v1 (local gain, hard top-1) or '
-                        'csfi_lfca_mgain_topk_v2 (spatial gain, top-k)')
+                   help='csfi_lfca_v1, csfi_lfca_mgain_topk_v2, or '
+                        'csfi_fgrg_mgain_topk_v3 (six FGRG groups)')
+    p.add_argument('--restoration_layout', type=str, default=None)
+    p.add_argument('--fgrg_lfca_depth', type=int, default=None)
+    p.add_argument('--fgrg_split', type=str, default=None)
+    p.add_argument('--loss_recipe', type=str, default=None)
+    p.add_argument('--experiment_version', type=str, default=None)
+    p.add_argument('--training_recipe', type=str, default=None)
     p.add_argument('--gain_estimator', type=str, default=None)
     p.add_argument('--gain_channels', type=str, default=None)
     p.add_argument('--gain_res_blocks', type=str, default=None)
@@ -204,16 +216,72 @@ def build_parser():
                    help='DEPRECATED alias of --restoration_blocks')
     p.add_argument('--igab_heads', type=int, default=None,
                    help='DEPRECATED alias of --restoration_heads')
+    p.add_argument('--msgrad_w', type=float, default=0.0,
+                   help='Signed gradient loss weight. Generic train/resume '
+                        'accepts only 0. The v3 pair entry owns 0 and 0.1.')
     return p
 
 
 def make_args(cli) -> SimpleNamespace:
     d = dict(BASELINE_FIXED)
     d.update(vars(cli))
+    # Unset optional flags must not wipe the baseline objective.
+    if getattr(cli, 'loss_recipe', None) is None:
+        d['loss_recipe'] = BASELINE_FIXED['loss_recipe']
+    if getattr(cli, 'experiment_version', None) is None:
+        d.pop('experiment_version', None)
+    if getattr(cli, 'training_recipe', None) is None:
+        d.pop('training_recipe', None)
+    for key in ('restoration_layout', 'fgrg_lfca_depth', 'fgrg_split',
+                'fgrg_inner_block'):
+        if d.get(key) is None:
+            d.pop(key, None)
+    if d.get('model_variant') == 'csfi_fgrg_mgain_topk_v3':
+        if d.get('experiment_version') in (None, ''):
+            d['experiment_version'] = 'v3'
+        if d.get('training_recipe') in (None, ''):
+            d['training_recipe'] = 'fgrg_fresh_v1'
+        weight = float(d.get('msgrad_w') or 0.0)
+        signed = 'l1_msssim_signed_grad2scale_v1'
+        if abs(weight) <= 1e-12:
+            if d.get('loss_recipe') not in (None, '', 'l1_msssim_v1'):
+                raise SystemExit(
+                    'FGRG with msgrad_w=0 keeps loss_recipe=l1_msssim_v1, '
+                    'got %r' % d.get('loss_recipe'))
+            d['loss_recipe'] = 'l1_msssim_v1'
+        elif abs(weight - 0.1) <= 1e-12:
+            if d.get('loss_recipe') not in (None, '', 'l1_msssim_v1', signed):
+                raise SystemExit(
+                    'FGRG with msgrad_w=0.1 uses loss_recipe=%s, got %r'
+                    % (signed, d.get('loss_recipe')))
+            d['loss_recipe'] = signed
+        else:
+            raise SystemExit(
+                'FGRG msgrad_w is 0 or 0.1, got %r' % weight)
     d['dataset'] = 'block_amend_lolv2'
     d['logger_name'] = 'block_amend'
     d['metric_protocol'] = PROTOCOL_NAME
     return SimpleNamespace(**d)
+
+
+def _refuse_generic_msgrad(args):
+    """v1/v2 generic train stays on the old objective.
+
+    The FGRG graph may use the already-implemented v3 gradient term at
+    weight 0.1. That is a fresh architecture run, not the C0/C1 pair.
+    """
+    weight = float(getattr(args, 'msgrad_w', 0.0) or 0.0)
+    variant = getattr(args, 'model_variant', None)
+    if variant == 'csfi_fgrg_mgain_topk_v3':
+        if abs(weight) <= 1e-12 or abs(weight - 0.1) <= 1e-12:
+            return
+        raise SystemExit(
+            'FGRG training accepts msgrad_w 0 or 0.1, got %s.' % weight)
+    if abs(weight) > 0.0:
+        raise SystemExit(
+            'block_amend_main does not train msgrad_w=%s. Generic v1/v2 '
+            'training stays at 0. The v3 pair entry is '
+            'train/run_v3_msgrad_pair.py.' % weight)
 
 
 def ensure_save_dir_fresh(save_dir: str):
@@ -506,18 +574,9 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
             refsr = batch['Ref_sr'].to(device)
             sid = batch.get('id', '?')
             sr, *_ = model(lr=lr, lrsr=lrsr, ref=ref, refsr=refsr)
-            loss = args.rec_w * loss_all['rec_loss'](sr, hr)
-            loss_terms = {'rec': float(loss.detach())}
-            if 'ms_ssim_loss' in loss_all and args.ms_ssim_w > 0:
-                ms = args.ms_ssim_w * loss_all['ms_ssim_loss'](sr, hr)
-                loss = loss + ms
-                loss_terms['ms_ssim'] = float(ms.detach())
-            if (not torch.isfinite(loss).all()) or (not torch.isfinite(sr).all()):
-                raise RuntimeError(
-                    'Non-finite loss/output epoch=%d step=%d id=%s loss=%s terms=%s'
-                    % (epoch, i_batch + 1, sid, loss.detach(), loss_terms))
-            loss.backward()
-            check_grad_finite(model, epoch, i_batch + 1, sid, loss, sr)
+            # Same objective the v3 pair calls. msgrad_w=0 keeps the old graph.
+            loss, _terms, _probe = backward_training_loss(
+                model, sr, hr, loss_all, args, epoch, i_batch + 1, sid)
             opt.step()
             global_step += 1
             n_batches += 1
@@ -604,6 +663,7 @@ def main(argv=None):
         # the pack is not read again and is not moved onto CUDA.
         raw = load_local_checkpoint(cli.resume_checkpoint)
         require_resume_fields(raw, cli.resume_checkpoint)
+        refuse_generic_resume_of_v3(raw)
         args, applied = merge_resume_config(
             raw['config'], cli, explicit, BASELINE_FIXED)
         args.resume_checkpoint = cli.resume_checkpoint
@@ -613,6 +673,7 @@ def main(argv=None):
         if 'split_dir' in explicit:
             args.split_dir = cli.split_dir
         args.mode = 'resume'
+        _refuse_generic_msgrad(args)
         # Extending num_epochs must not rebuild StepLR from scratch later
         os.makedirs(args.save_dir, exist_ok=True)
     elif cli.mode == 'eval':
@@ -642,11 +703,18 @@ def main(argv=None):
         args.eval_split = cli.eval_split
         args.save_images = cli.save_images
         args.save_dir = cli.save_dir
+        # Eval may point Official Test at another reference directory.
+        # Resume and train still ignore this flag, so a v2 pack cannot be
+        # silently switched onto a different ref during training.
+        if 'test_ref_subdir' in explicit:
+            args.test_ref_subdir = cli.test_ref_subdir
+            applied['test_ref_subdir'] = cli.test_ref_subdir
         os.makedirs(args.save_dir, exist_ok=True)
     else:
         args = make_args(cli)
         applied = {}
         if args.mode == 'train':
+            _refuse_generic_msgrad(args)
             ensure_save_dir_fresh(args.save_dir)
         else:
             os.makedirs(args.save_dir, exist_ok=True)
@@ -655,11 +723,16 @@ def main(argv=None):
         os.path.join(args.save_dir, args.log_file_name),
         getattr(args, 'logger_name', 'block_amend')).get_log()
     logger.info(
-        'Model identity: model_variant=%s restoration_block=%s blocks=%s '
-        'heads=%s ffn_expansion=%s lowpass=%s%s'
-        % (args.model_variant, args.restoration_block, args.restoration_blocks,
+        'Model identity: model_variant=%s restoration_layout=%s '
+        'restoration_block=%s blocks=%s heads=%s ffn_expansion=%s lowpass=%s%s '
+        'loss_recipe=%s msgrad_w=%s'
+        % (args.model_variant,
+           getattr(args, 'restoration_layout', 'legacy_rg_lfca_v1'),
+           args.restoration_block, args.restoration_blocks,
            args.restoration_heads, args.restoration_ffn_expansion,
-           args.lowpass_kernel, args.lowpass_kernel_size))
+           args.lowpass_kernel, args.lowpass_kernel_size,
+           getattr(args, 'loss_recipe', ''),
+           getattr(args, 'msgrad_w', 0.0)))
 
     # Seed only for fresh/preflight before any RNG capture; resume restores later.
     if args.mode in ('train', 'preflight', 'eval') and int(args.seed) >= 0:
@@ -701,6 +774,7 @@ def main(argv=None):
         # Identity is checked before the model is built and before any
         # forward, metric file or image export.
         if args.eval_split == 'test':
+            logger.info('Official Test ref_subdir=%s' % args.test_ref_subdir)
             items, _ = collect_triplets(
                 args.dataset_dir, 'Test', subset='real',
                 ref_subdir=args.test_ref_subdir, require_all=True)

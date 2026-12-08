@@ -27,7 +27,11 @@ from model.multiscale_gain import (
     MultiScaleSpatialGainEstimator, summarize_log_gain,
 )
 from model.MainNetEnhance import GlobalIllumHead, RefIllumTransfer
-from model.restoration_config import MODEL_VARIANT, parse_restoration_blocks
+from model.restoration_config import (
+    LAYOUT_FGRG, LAYOUT_LEGACY, MODEL_VARIANT, MODEL_VARIANT_FGRG,
+    parse_restoration_blocks,
+)
+from model.restoration_groups import FrequencyGuidedResidualGroup
 
 
 def conv1x1(in_ch, out_ch, stride=1):
@@ -197,13 +201,27 @@ class CSFIUNet(nn.Module):
         gain_attn_ffn_expansion=2,
         gain_max_tokens=400,
         gain_grid_policy='scaled_budget_v1',
+        restoration_layout=LAYOUT_LEGACY,
+        fgrg_lfca_depth=1,
+        fgrg_split='balanced',
     ):
         super().__init__()
         blocks = parse_num_res_blocks(num_res_blocks)
-        if str(restoration_block).strip().lower() != 'lfca':
+        layout = str(restoration_layout or LAYOUT_LEGACY).strip().lower()
+        block_name = str(restoration_block).strip().lower()
+        if layout == LAYOUT_FGRG:
+            if block_name != 'fgrg':
+                raise ValueError(
+                    'restoration_layout=%s requires restoration_block="fgrg", '
+                    'got %r' % (LAYOUT_FGRG, restoration_block))
+        elif layout == LAYOUT_LEGACY:
+            if block_name != 'lfca':
+                raise ValueError(
+                    'CSFIUNet (%s) only builds restoration_block="lfca", got %r'
+                    % (MODEL_VARIANT, restoration_block))
+        else:
             raise ValueError(
-                'CSFIUNet (%s) only builds restoration_block="lfca", got %r'
-                % (MODEL_VARIANT, restoration_block))
+                'Unknown restoration_layout %r' % (restoration_layout,))
         depth_coarse, depth_middle = parse_restoration_blocks(restoration_blocks)
         restoration_heads = int(restoration_heads)
         restoration_ffn_expansion = int(restoration_ffn_expansion)
@@ -211,12 +229,16 @@ class CSFIUNet(nn.Module):
             raise ValueError(
                 'n_feats=%d must be divisible by restoration_heads=%d'
                 % (n_feats, restoration_heads))
-        self.restoration_block = 'lfca'
+        self.restoration_layout = layout
+        self.restoration_block = 'fgrg' if layout == LAYOUT_FGRG else 'lfca'
         self.restoration_depths = (depth_coarse, depth_middle)
         self.restoration_heads = restoration_heads
         self.restoration_ffn_expansion = restoration_ffn_expansion
+        self.fgrg_lfca_depth = int(fgrg_lfca_depth)
+        self.fgrg_split = str(fgrg_split).strip().lower()
         self.num_res_blocks = blocks
         self.n_feats = n_feats
+        self.res_scale = res_scale
         self.enable_lightup = bool(enable_lightup)
         self.use_global_illum = bool(use_global_illum)
         self.use_ref_illum = bool(use_ref_illum)
@@ -232,21 +254,88 @@ class CSFIUNet(nn.Module):
             conv1x1(n_feats * 2, n_feats), nn.LeakyReLU(0.1))
 
         self.conv11_head = conv3x3(n_feats + 256, n_feats)
+        self.conv22_head = conv3x3(n_feats + 128, n_feats)
+        self.ex12 = CrossScaleCSFI2(n_feats)
+        self.conv33_head = conv3x3(n_feats + 64, n_feats)
+        self.ex123 = CrossScaleCSFI3(n_feats)
+
+        # Soft init for reference injectors: near-identity when gate*head≈0.
+        for head in (self.conv11_head, self.conv22_head, self.conv33_head):
+            nn.init.zeros_(head.bias)
+            with torch.no_grad():
+                head.weight.mul_(0.01)
+
+        if layout == LAYOUT_LEGACY:
+            self._build_legacy_groups(
+                blocks, n_feats, res_scale, depth_coarse, depth_middle,
+                restoration_heads, restoration_ffn_expansion)
+        else:
+            self._build_fgrg_groups(
+                blocks, n_feats, res_scale, restoration_heads,
+                restoration_ffn_expansion)
+
+        self.gain_estimator_name = str(gain_estimator).strip().lower()
+        self.gain_forward_calls = 0
+        self.collect_gain_diag = False
+        self.last_gain_diag = None
+        self.spatial_gain = None
+        self.illumination_estimator = None
+        if layout == LAYOUT_FGRG:
+            if self.gain_estimator_name != 'multiscale_spatial_v1':
+                raise ValueError(
+                    '%s requires gain_estimator="multiscale_spatial_v1", got %r'
+                    % (MODEL_VARIANT_FGRG, gain_estimator))
+            self.model_variant = MODEL_VARIANT_FGRG
+            self.spatial_gain = self._make_spatial_gain(
+                gain_channels, gain_res_blocks, gain_attn_heads,
+                gain_attn_depth, gain_attn_ffn_expansion, gain_max_tokens,
+                gain_grid_policy)
+        elif self.gain_estimator_name == 'local_affine':
+            self.model_variant = MODEL_VARIANT
+            self.illumination_estimator = IlluminationEstimator(n_feats)
+        elif self.gain_estimator_name == 'multiscale_spatial_v1':
+            self.model_variant = 'csfi_lfca_mgain_topk_v2'
+            self.spatial_gain = self._make_spatial_gain(
+                gain_channels, gain_res_blocks, gain_attn_heads,
+                gain_attn_depth, gain_attn_ffn_expansion, gain_max_tokens,
+                gain_grid_policy)
+        else:
+            raise ValueError(
+                'Unknown gain_estimator %r' % (gain_estimator,))
+        self.merge_tail = MergeTail(n_feats)
+        self.global_illum_head = GlobalIllumHead()
+        self.ref_illum = RefIllumTransfer(pool=ref_illum_pool)
+
+        self.last_gate = None
+        self.last_used_reference = False
+        self.last_gate_stats = None
+        self.last_residual_decomp = None
+
+    @staticmethod
+    def _make_spatial_gain(
+            gain_channels, gain_res_blocks, gain_attn_heads, gain_attn_depth,
+            gain_attn_ffn_expansion, gain_max_tokens, gain_grid_policy):
+        return MultiScaleSpatialGainEstimator(
+            channels=tuple(int(x) for x in gain_channels),
+            res_blocks=tuple(int(x) for x in gain_res_blocks),
+            heads=int(gain_attn_heads),
+            attn_depth=int(gain_attn_depth),
+            ffn_expansion=int(gain_attn_ffn_expansion),
+            max_tokens=int(gain_max_tokens),
+            grid_policy=gain_grid_policy)
+
+    def _build_legacy_groups(
+            self, blocks, n_feats, res_scale, depth_coarse, depth_middle,
+            restoration_heads, restoration_ffn_expansion):
         self.RB11 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[1])])
         self.conv11_tail = conv3x3(n_feats, n_feats)
-
-        self.conv22_head = conv3x3(n_feats + 128, n_feats)
-        self.ex12 = CrossScaleCSFI2(n_feats)
         self.RB21 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[2])])
         self.RB22 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[2])])
         self.conv21_tail = conv3x3(n_feats, n_feats)
         self.conv22_tail = conv3x3(n_feats, n_feats)
-
-        self.conv33_head = conv3x3(n_feats + 64, n_feats)
-        self.ex123 = CrossScaleCSFI3(n_feats)
         self.RB31 = nn.ModuleList(
             [ResBlock(n_feats, res_scale) for _ in range(blocks[3])])
         self.RB32 = nn.ModuleList(
@@ -256,49 +345,43 @@ class CSFIUNet(nn.Module):
         self.conv31_tail = conv3x3(n_feats, n_feats)
         self.conv32_tail = conv3x3(n_feats, n_feats)
         self.conv33_tail = conv3x3(n_feats, n_feats)
-
-        # Soft init for reference injectors: near-identity when gate*head≈0.
-        for head in (self.conv11_head, self.conv22_head, self.conv33_head):
-            nn.init.zeros_(head.bias)
-            with torch.no_grad():
-                head.weight.mul_(0.01)
-
-        self.gain_estimator_name = str(gain_estimator).strip().lower()
-        self.gain_forward_calls = 0
-        self.collect_gain_diag = False
-        self.last_gain_diag = None
-        self.spatial_gain = None
-        self.illumination_estimator = None
-        if self.gain_estimator_name == 'local_affine':
-            self.model_variant = MODEL_VARIANT
-            self.illumination_estimator = IlluminationEstimator(n_feats)
-        elif self.gain_estimator_name == 'multiscale_spatial_v1':
-            self.model_variant = 'csfi_lfca_mgain_topk_v2'
-            self.spatial_gain = MultiScaleSpatialGainEstimator(
-                channels=tuple(int(x) for x in gain_channels),
-                res_blocks=tuple(int(x) for x in gain_res_blocks),
-                heads=int(gain_attn_heads),
-                attn_depth=int(gain_attn_depth),
-                ffn_expansion=int(gain_attn_ffn_expansion),
-                max_tokens=int(gain_max_tokens),
-                grid_policy=gain_grid_policy)
-        else:
-            raise ValueError(
-                'Unknown gain_estimator %r' % (gain_estimator,))
         self.coarse_freq_block = LFCA(
             n_feats, num_blocks=depth_coarse, heads=restoration_heads,
             ffn_expansion=restoration_ffn_expansion)
         self.middle_freq_block = LFCA(
             n_feats, num_blocks=depth_middle, heads=restoration_heads,
             ffn_expansion=restoration_ffn_expansion)
-        self.merge_tail = MergeTail(n_feats)
-        self.global_illum_head = GlobalIllumHead()
-        self.ref_illum = RefIllumTransfer(pool=ref_illum_pool)
 
-        self.last_gate = None
-        self.last_used_reference = False
-        self.last_gate_stats = None
-        self.last_residual_decomp = None
+    def _build_fgrg_groups(
+            self, blocks, n_feats, res_scale, restoration_heads,
+            restoration_ffn_expansion):
+        if self.fgrg_lfca_depth != 1:
+            raise ValueError(
+                'fgrg_lfca_depth is fixed at 1, got %r' % (
+                    self.fgrg_lfca_depth,))
+        if self.fgrg_split != 'balanced':
+            raise ValueError(
+                'fgrg_split is fixed at "balanced", got %r' % (
+                    self.fgrg_split,))
+        if self.restoration_depths != (1, 1):
+            raise ValueError(
+                'FGRG does not take LFCA depth from restoration_blocks '
+                '(each group is depth 1). Got %r.'
+                % (self.restoration_depths,))
+        specs = (
+            ('fgrg11', blocks[1]),
+            ('fgrg21', blocks[2]),
+            ('fgrg22', blocks[2]),
+            ('fgrg31', blocks[3]),
+            ('fgrg32', blocks[3]),
+            ('fgrg33', blocks[3]),
+        )
+        for name, depth in specs:
+            setattr(self, name, FrequencyGuidedResidualGroup(
+                n_feats, depth, res_scale=res_scale,
+                lfca_heads=restoration_heads,
+                lfca_ffn_expansion=restoration_ffn_expansion,
+                lfca_depth=self.fgrg_lfca_depth))
 
     @staticmethod
     def safe_pad(x, target_hw):
@@ -335,12 +418,51 @@ class CSFIUNet(nn.Module):
         return start + tail(feat)
 
     def restoration_identity(self) -> dict:
-        """What sits at the two restoration positions (for run metadata)."""
+        """Restoration layout recorded in run metadata.
+
+        The legacy layout keeps the original two-site record. The FGRG
+        layout lists each of the six groups.
+        """
+        if self.restoration_layout != LAYOUT_FGRG:
+            return dict(
+                model_variant=self.model_variant,
+                restoration_block=self.restoration_block,
+                coarse_depth=self.restoration_depths[0],
+                middle_depth=self.restoration_depths[1],
+                heads=self.restoration_heads,
+                ffn_expansion=self.restoration_ffn_expansion,
+                lowpass_kernel=LOWPASS_KERNEL_TYPE,
+                lowpass_kernel_size=LOWPASS_KERNEL_SIZE,
+            )
+        scale = {
+            'fgrg11': 'H/4', 'fgrg21': 'H/4', 'fgrg22': 'H/2',
+            'fgrg31': 'H/4', 'fgrg32': 'H/2', 'fgrg33': 'H',
+        }
+        stage = {
+            'fgrg11': 'coarse', 'fgrg21': 'middle', 'fgrg22': 'middle',
+            'fgrg31': 'fine', 'fgrg32': 'fine', 'fgrg33': 'fine',
+        }
+        groups = []
+        for name in ('fgrg11', 'fgrg21', 'fgrg22', 'fgrg31', 'fgrg32', 'fgrg33'):
+            group = getattr(self, name)
+            groups.append(dict(
+                name=name,
+                stage=stage[name],
+                scale=scale[name],
+                num_res_blocks=group.num_res_blocks,
+                n_pre=group.n_pre,
+                n_post=group.n_post,
+                lfca_depth=group.lfca_depth,
+                heads=group.lfca_heads,
+                ffn_expansion=group.lfca_ffn_expansion,
+            ))
         return dict(
             model_variant=self.model_variant,
+            restoration_layout=self.restoration_layout,
             restoration_block=self.restoration_block,
-            coarse_depth=self.restoration_depths[0],
-            middle_depth=self.restoration_depths[1],
+            fgrg_split=self.fgrg_split,
+            groups=groups,
+            lfca_count=6,
             heads=self.restoration_heads,
             ffn_expansion=self.restoration_ffn_expansion,
             lowpass_kernel=LOWPASS_KERNEL_TYPE,
@@ -549,15 +671,18 @@ class CSFIUNet(nn.Module):
             gate_smooth_kernel=gate_smooth_kernel,
             collect_gate_stats=collect_gate_stats)
 
-        # Coarse @ H/4: inject T_lv3 → RB → LFCA
+        # Coarse @ H/4: inject T_lv3, then the coarse restoration group.
         x11, res11 = self._inject(
             e2, T_lv3, S, self.conv11_head, use_reference,
             stage_mode=stage_mode_lv3,
             gate=None if gate_e0 is None else resize_like(gate_e0, e2))
-        x11 = self._run_rbs(x11, self.RB11, self.conv11_tail)
-        x11 = self.coarse_freq_block(x11)
+        if self.restoration_layout == LAYOUT_FGRG:
+            x11 = self.fgrg11(x11)
+        else:
+            x11 = self._run_rbs(x11, self.RB11, self.conv11_tail)
+            x11 = self.coarse_freq_block(x11)
 
-        # Middle @ H/2: skip + inject T_lv2 → CSFI2 → RB → LFCA
+        # Middle: skip + inject T_lv2 → CSFI2 → one group per scale.
         x21 = x11
         x22 = self.skip_e1(torch.cat([resize_like(x11, e1), e1], dim=1))
         x22, res22 = self._inject(
@@ -565,11 +690,15 @@ class CSFIUNet(nn.Module):
             stage_mode=stage_mode_lv2,
             gate=None if gate_e0 is None else resize_like(gate_e0, e1))
         x21, x22 = self.ex12(x21, x22)
-        x21 = self._run_rbs(x21, self.RB21, self.conv21_tail)
-        x22 = self._run_rbs(x22, self.RB22, self.conv22_tail)
-        x22 = self.middle_freq_block(x22)
+        if self.restoration_layout == LAYOUT_FGRG:
+            x21 = self.fgrg21(x21)
+            x22 = self.fgrg22(x22)
+        else:
+            x21 = self._run_rbs(x21, self.RB21, self.conv21_tail)
+            x22 = self._run_rbs(x22, self.RB22, self.conv22_tail)
+            x22 = self.middle_freq_block(x22)
 
-        # Fine @ H: skip + inject T_lv1 → CSFI3 → RB (no attention block)
+        # Fine: skip + inject T_lv1 → CSFI3 → one group per scale.
         x31, x32 = x21, x22
         x33 = self.skip_e0(torch.cat([resize_like(x22, e0), e0], dim=1))
         x33, res33 = self._inject(
@@ -577,9 +706,14 @@ class CSFIUNet(nn.Module):
             stage_mode=stage_mode_lv1,
             gate=gate_e0)
         x31, x32, x33 = self.ex123(x31, x32, x33)
-        x31 = self._run_rbs(x31, self.RB31, self.conv31_tail)
-        x32 = self._run_rbs(x32, self.RB32, self.conv32_tail)
-        x33 = self._run_rbs(x33, self.RB33, self.conv33_tail)
+        if self.restoration_layout == LAYOUT_FGRG:
+            x31 = self.fgrg31(x31)
+            x32 = self.fgrg32(x32)
+            x33 = self.fgrg33(x33)
+        else:
+            x31 = self._run_rbs(x31, self.RB31, self.conv31_tail)
+            x32 = self._run_rbs(x32, self.RB32, self.conv32_tail)
+            x33 = self._run_rbs(x33, self.RB33, self.conv33_tail)
 
         rgb_residual = self.merge_tail(x31, x32, x33)
         out = (base + rgb_residual)[..., :orig_hw[0], :orig_hw[1]]

@@ -20,13 +20,14 @@ from typing import Any, Dict, Optional, Set
 import torch
 
 from model.restoration_config import (
-    BUILDABLE_VARIANTS, RESTORATION_CONFIG_KEYS, apply_absent_grid_policy,
-    require_model_variant, restoration_config_from_args,
+    BUILDABLE_VARIANTS, FGRG_EXTRA_KEYS, MODEL_VARIANT_FGRG,
+    RESTORATION_CONFIG_KEYS, apply_absent_grid_policy,
+    refuse_incomplete_fgrg, require_model_variant, restoration_config_from_args,
 )
 
 # v4: safe RNG encoding (no NumPy objects in the pack). Buildable models are
-# csfi_lfca_v1 and csfi_lfca_mgain_topk_v2; the variant lives in
-# model_variant plus the full restoration config, not in a schema bump.
+# csfi_lfca_v1, csfi_lfca_mgain_topk_v2, and csfi_fgrg_mgain_topk_v3.
+# The variant and restoration_layout live in the config, not in a schema bump.
 # v3: same encoding gap, NumPy RNG objects. v2: IGAB variant.
 CHECKPOINT_SCHEMA_VERSION = 4
 RNG_FORMAT = 'block_amend_rng_v1'
@@ -56,6 +57,10 @@ LOCKED_CONFIG_KEYS = (
     'rec_loss_type', 'rec_w', 'ms_ssim_w',
     'per_w', 'tpl_w', 'adv_w', 'illum_smooth_w', 'color_w',
     'exposure_w', 'illum_match_w', 'ref_correct_w',
+    # Absent on historical packs. merge_resume_config fills msgrad_w=0 and
+    # loss_recipe=l1_msssim_v1 before this lock is checked, so an old pack is
+    # not silently turned into v3. An explicit CLI change is refused.
+    'msgrad_w', 'loss_recipe',
     'seed', 'split_seed', 'val_ratio',
     'train_ref_subdir', 'dataset',
     'tile_size', 'tile_overlap',
@@ -449,6 +454,13 @@ def resolved_config_from_args(args) -> Dict:
         'gate_mode', 'gate_shift', 'gate_smooth_kernel',
         'tile_window', 'beta1', 'beta2', 'eps',
         'metric_protocol',
+        'msgrad_w', 'loss_recipe', 'msgrad_version', 'msgrad_eps',
+        'msgrad_scale_weights', 'msgrad_scale_normalize', 'msgrad_border',
+        'msgrad_domain', 'msgrad_channels', 'msgrad_downsample',
+        'experiment_version', 'training_recipe', 'experiment_arm',
+        'scheduler_kind', 'adapt_epochs', 'adapt_lr', 'source_lr_rate',
+        'source_checkpoint', 'source_epoch', 'source_run_id',
+        'source_global_step', 'split_dir',
     }
     out = {}
     for k in sorted(keys):
@@ -496,6 +508,14 @@ def build_checkpoint_pack(
         raise RuntimeError(
             'args.model_variant=%r but this code builds %s'
             % (config['model_variant'], ' or '.join(BUILDABLE_VARIANTS)))
+    if config['model_variant'] == MODEL_VARIANT_FGRG:
+        missing_layout = [
+            k for k in ('restoration_layout',) + FGRG_EXTRA_KEYS
+            if not config.get(k)]
+        if missing_layout:
+            raise RuntimeError(
+                'Refusing to write an FGRG checkpoint without %s'
+                % missing_layout)
     return {
         'checkpoint_schema_version': CHECKPOINT_SCHEMA_VERSION,
         'model_variant': config['model_variant'],
@@ -566,6 +586,53 @@ def explicit_cli_dests(argv) -> Set[str]:
     return out
 
 
+def apply_absent_v3_loss(merged: Dict, ckpt_config: Dict) -> None:
+    """Interpret a checkpoint that predates the v3 gradient term.
+
+    Missing ``msgrad_w`` means the added term is off (0), not whatever the
+    current baseline default happens to be. Missing v3 identity fields are
+    removed so an old pack cannot become ``experiment_version=v3``.
+    """
+    if not isinstance(ckpt_config, dict):
+        raise RuntimeError('checkpoint config must be a dict')
+    if 'msgrad_w' not in ckpt_config:
+        merged['msgrad_w'] = 0.0
+    if 'loss_recipe' not in ckpt_config:
+        merged['loss_recipe'] = 'l1_msssim_v1'
+    for key in (
+            'experiment_version', 'training_recipe', 'experiment_arm',
+            'scheduler_kind', 'msgrad_version', 'adapt_epochs', 'adapt_lr',
+            'source_lr_rate', 'source_checkpoint', 'source_epoch',
+            'source_run_id', 'source_global_step'):
+        if key not in ckpt_config:
+            merged.pop(key, None)
+
+
+def refuse_generic_resume_of_v3(raw: Dict) -> None:
+    """v3 constant-lr adaptations resume only through the v3 pair entry.
+
+    ``csfi_fgrg_mgain_topk_v3`` records experiment_version=v3 for the new
+    graph. That pack resumes through ``block_amend_main`` when its scheduler
+    is the ordinary StepLR. It is not a loss-only C0/C1 arm.
+    """
+    if not isinstance(raw, dict):
+        return
+    cfg = raw.get('config') if isinstance(raw.get('config'), dict) else {}
+    version = cfg.get('experiment_version') or raw.get('experiment_version')
+    kind = cfg.get('scheduler_kind') or raw.get('scheduler_kind')
+    variant = cfg.get('model_variant') or raw.get('model_variant')
+    if variant == 'csfi_fgrg_mgain_topk_v3' and kind != 'constant_lr_v1':
+        return
+    if version == 'v3' or kind == 'constant_lr_v1':
+        raise RuntimeError(
+            'This checkpoint is a v3 constant-lr adaptation '
+            '(experiment_version=%r, scheduler_kind=%r). Resume it with '
+            'train/run_v3_msgrad_pair.py resume-c0 or resume-c1. '
+            'block_amend_main --mode resume is unchanged for v1/v2 and does '
+            'not continue a v3 arm.'
+            % (version, kind))
+
+
 def merge_resume_config(
     ckpt_config: Dict,
     cli_ns,
@@ -578,6 +645,11 @@ def merge_resume_config(
     merged.update(ckpt_config)
     # A v2 pack written before gain_grid_policy keeps the old pooling rule.
     apply_absent_grid_policy(merged, ckpt_config)
+    # A pack that never recorded the v3 term stays on the old objective.
+    # Do not inherit a newer baseline default that would turn the term on.
+    apply_absent_v3_loss(merged, ckpt_config)
+    # FGRG packs must name the six-group layout themselves.
+    refuse_incomplete_fgrg(ckpt_config)
     # Always take path/device ops from CLI when present
     applied = {}
     for key in explicit:

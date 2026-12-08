@@ -180,6 +180,7 @@ def collect_triplets(
             os.path.join(ref_dir, low_name),
             os.path.join(ref_dir, normal_name),
             os.path.join(ref_dir, sid + os.path.splitext(low_name)[1]),
+            os.path.join(ref_dir, sid + '.png'),
         ]
         ref_path = next((p for p in candidates if os.path.isfile(p)), None)
         by_id[sid] = dict(

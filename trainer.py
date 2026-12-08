@@ -30,10 +30,11 @@ class Trainer():
 
         stage_prefixes = {
             'sfe': ('SFE',),
-            'stage1': ('conv11_', 'RB11'),
-            'stage2': ('conv22_', 'ex12.', 'RB21', 'RB22', 'conv21_'),
+            'stage1': ('conv11_', 'RB11', 'fgrg11'),
+            'stage2': ('conv22_', 'ex12.', 'RB21', 'RB22', 'conv21_',
+                       'fgrg21', 'fgrg22'),
             'stage3': ('conv33_', 'ex123.', 'RB31', 'RB32', 'RB33',
-                       'conv31_', 'conv32_'),
+                       'conv31_', 'conv32_', 'fgrg31', 'fgrg32', 'fgrg33'),
             'merge': ('merge_tail',),
         }
 

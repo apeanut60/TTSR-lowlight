@@ -4,6 +4,10 @@ Buildable variants, selected by ``model_variant`` (no plugin registry):
 
 - ``csfi_lfca_v1``: local affine gain head + hard top-1 transfer.
 - ``csfi_lfca_mgain_topk_v2``: multi-scale spatial gain + top-k soft transfer.
+- ``csfi_fgrg_mgain_topk_v3``: same gain and top-k as v2, with six
+  Frequency-Guided Residual Groups (``restoration_layout=
+  fgrg_interleaved_v1``). This is a different graph from the v3
+  loss-only runs, which stay ``csfi_lfca_mgain_topk_v2``.
 
 The IGAB variant (``csfi_igab_v0``, commit 5777e63 and earlier) is refused.
 Top-k and temperature add no parameters, so a pack's behavior is the saved
@@ -16,7 +20,10 @@ from typing import Any, Dict, Iterable, Optional, Set, Tuple
 
 MODEL_VARIANT = 'csfi_lfca_v1'
 MODEL_VARIANT_V2 = 'csfi_lfca_mgain_topk_v2'
-BUILDABLE_VARIANTS = (MODEL_VARIANT, MODEL_VARIANT_V2)
+MODEL_VARIANT_FGRG = 'csfi_fgrg_mgain_topk_v3'
+LAYOUT_LEGACY = 'legacy_rg_lfca_v1'
+LAYOUT_FGRG = 'fgrg_interleaved_v1'
+BUILDABLE_VARIANTS = (MODEL_VARIANT, MODEL_VARIANT_V2, MODEL_VARIANT_FGRG)
 LEGACY_IGAB_VARIANT = 'csfi_igab_v0'
 LEGACY_IGAB_COMMIT = '5777e63'
 
@@ -80,6 +87,25 @@ V2_DEFAULTS = dict(
     model_variant=MODEL_VARIANT_V2,
     **_SHARED_RESTORATION,
     **_V2_BEHAVIOR,
+)
+# New graph. restoration_blocks stays the recorded legacy token "1,1" and
+# does not set the LFCA count. Each of the six groups has lfca depth 1.
+FGRG_DEFAULTS = dict(
+    model_variant=MODEL_VARIANT_FGRG,
+    restoration_layout=LAYOUT_FGRG,
+    restoration_block='fgrg',
+    fgrg_inner_block='lfca',
+    fgrg_lfca_depth=1,
+    fgrg_split='balanced',
+    restoration_blocks='1,1',
+    restoration_heads=1,
+    restoration_ffn_expansion=4,
+    lowpass_kernel='binomial',
+    lowpass_kernel_size=5,
+    **_V2_BEHAVIOR,
+)
+FGRG_EXTRA_KEYS = (
+    'restoration_layout', 'fgrg_inner_block', 'fgrg_lfca_depth', 'fgrg_split',
 )
 RESTORATION_CONFIG_KEYS = tuple(RESTORATION_DEFAULTS)
 _LOCKED_GAIN_ARCH_KEYS = tuple(_GAIN_ARCH)
@@ -150,6 +176,8 @@ def _canon(key, value):
         return int(value)
     if key == 'match_temperature':
         return float(value)
+    if key == 'fgrg_lfca_depth':
+        return int(value)
     if key == 'match_transfer_recompute':
         return _as_bool(value)
     if key in ('gain_channels', 'gain_res_blocks'):
@@ -178,21 +206,63 @@ def _not_buildable(variant):
         % (variant, ' or '.join(BUILDABLE_VARIANTS), hint))
 
 
-def validate_restoration_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
-    missing = [k for k in RESTORATION_CONFIG_KEYS if k not in cfg or cfg[k] is None]
-    if missing:
-        raise ValueError('restoration config missing %s' % missing)
-    out = {k: _canon(k, cfg[k]) for k in RESTORATION_CONFIG_KEYS}
-    variant = out['model_variant']
-    if variant not in BUILDABLE_VARIANTS:
-        _not_buildable(variant)
-    # Depth and head count stay configurable. The block type does not.
-    for key in ('restoration_block', 'restoration_ffn_expansion',
-                'lowpass_kernel', 'lowpass_kernel_size'):
+def _check_shared_locked(out, variant, block_type):
+    if out['restoration_block'] != block_type:
+        raise ValueError(
+            '%s fixes restoration_block=%r, got %r'
+            % (variant, block_type, out['restoration_block']))
+    for key in ('restoration_ffn_expansion', 'lowpass_kernel',
+                'lowpass_kernel_size'):
         if out[key] != RESTORATION_DEFAULTS[key]:
             raise ValueError(
                 '%s fixes %s=%r, got %r'
                 % (variant, key, RESTORATION_DEFAULTS[key], out[key]))
+    if out['restoration_heads'] < 1:
+        raise ValueError('restoration_heads must be >= 1')
+
+
+def validate_restoration_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    variant_raw = str(cfg.get('model_variant', '')).strip().lower()
+    if variant_raw == MODEL_VARIANT_FGRG:
+        required = tuple(FGRG_DEFAULTS)
+    else:
+        required = RESTORATION_CONFIG_KEYS
+    missing = [k for k in required if k not in cfg or cfg[k] is None]
+    if missing:
+        raise ValueError('restoration config missing %s' % missing)
+    out = {k: _canon(k, cfg[k]) for k in required}
+    variant = out['model_variant']
+    if variant not in BUILDABLE_VARIANTS:
+        _not_buildable(variant)
+    if variant == MODEL_VARIANT_FGRG:
+        _check_shared_locked(out, variant, 'fgrg')
+        if out['restoration_layout'] != LAYOUT_FGRG:
+            raise ValueError(
+                '%s requires restoration_layout=%r, got %r. '
+                'A missing layout is not filled from the current default.'
+                % (variant, LAYOUT_FGRG, out['restoration_layout']))
+        for key, expect in (
+                ('fgrg_inner_block', 'lfca'),
+                ('fgrg_lfca_depth', 1),
+                ('fgrg_split', 'balanced')):
+            if out[key] != expect:
+                raise ValueError(
+                    '%s fixes %s=%r, got %r' % (variant, key, expect, out[key]))
+        # "1,1" is the old two-site token. It does not set the LFCA count.
+        if out['restoration_blocks'] != '1,1':
+            raise ValueError(
+                '%s does not use restoration_blocks to set LFCA depth '
+                '(each group is depth 1). Got restoration_blocks=%r.'
+                % (variant, out['restoration_blocks']))
+    else:
+        _check_shared_locked(out, variant, 'lfca')
+        layout = cfg.get('restoration_layout', None)
+        if layout not in (None, ''):
+            layout = str(layout).strip().lower()
+            if layout != LAYOUT_LEGACY:
+                raise ValueError(
+                    '%s keeps restoration_layout=%r, got %r'
+                    % (variant, LAYOUT_LEGACY, layout))
     if out['restoration_heads'] < 1:
         raise ValueError('restoration_heads must be >= 1')
     for key in _LOCKED_GAIN_ARCH_KEYS:
@@ -230,7 +300,26 @@ def validate_restoration_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError(
                 'gain_grid_policy must be one of %s, got %r' % (
                     GRID_POLICIES, out['gain_grid_policy']))
+        if variant == MODEL_VARIANT_FGRG and out['gain_grid_policy'] != 'scaled_budget_v1':
+            raise ValueError(
+                '%s fixes gain_grid_policy=%r, got %r' % (
+                    variant, 'scaled_budget_v1', out['gain_grid_policy']))
     return out
+
+
+def refuse_incomplete_fgrg(ckpt_config: Dict) -> None:
+    """A new-architecture pack must name its layout. Do not guess it."""
+    if not isinstance(ckpt_config, dict):
+        return
+    variant = str(ckpt_config.get('model_variant', '')).strip().lower()
+    if variant != MODEL_VARIANT_FGRG:
+        return
+    for key in ('restoration_layout',) + FGRG_EXTRA_KEYS:
+        if ckpt_config.get(key) in (None, ''):
+            raise ValueError(
+                'Checkpoint model_variant=%s is missing %s. '
+                'The graph is not guessed from the current default.'
+                % (MODEL_VARIANT_FGRG, key))
 
 
 def apply_absent_grid_policy(merged: Dict, ckpt_config: Dict) -> None:
@@ -258,12 +347,23 @@ def restoration_config_from_args(args) -> Dict[str, Any]:
     if variant is None:
         variant = MODEL_VARIANT
     variant = str(variant).strip().lower()
-    defaults = V2_DEFAULTS if variant == MODEL_VARIANT_V2 else RESTORATION_DEFAULTS
+    if variant == MODEL_VARIANT_FGRG:
+        defaults = FGRG_DEFAULTS
+    elif variant == MODEL_VARIANT_V2:
+        defaults = V2_DEFAULTS
+    else:
+        defaults = RESTORATION_DEFAULTS
     cfg = {}
     for key, default in defaults.items():
         v = get(key)
         cfg[key] = default if v is None else v
     cfg['model_variant'] = variant
+    layout = get('restoration_layout')
+    if variant != MODEL_VARIANT_FGRG and layout not in (None, ''):
+        if str(layout).strip().lower() != LAYOUT_LEGACY:
+            raise ValueError(
+                '%s keeps restoration_layout=%r, got %r'
+                % (variant, LAYOUT_LEGACY, layout))
     for old, new in DEPRECATED_ALIASES.items():
         old_v = get(old)
         if old_v is None:

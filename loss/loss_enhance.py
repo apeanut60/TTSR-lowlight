@@ -383,4 +383,16 @@ def get_loss_dict_enhance(args, logger):
         loss['illum_match_loss'] = IlluminationMatchLoss(
             factor=getattr(args, 'illum_match_factor', 8))
 
+    # v3 signed gradient term. Weight 0 leaves the old objective graph unchanged
+    # and does not construct this module. The caller multiplies msgrad_w once.
+    msgrad_w = float(getattr(args, 'msgrad_w', 0.0) or 0.0)
+    if msgrad_w < 0.0:
+        raise ValueError('msgrad_w must be >= 0, got %r' % msgrad_w)
+    if msgrad_w > 0.0:
+        from loss.multiscale_gradient_loss import (
+            MultiScaleSignedGradientLoss, assert_recipe,
+        )
+        assert_recipe(args)
+        loss['msgrad_loss'] = MultiScaleSignedGradientLoss()
+
     return loss
