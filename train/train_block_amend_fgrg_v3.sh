@@ -149,6 +149,20 @@ if user_set SPLIT_DIR; then
     RESUME_EXTRA+=(--split_dir "$SPLIT_DIR")
 fi
 
+# Historical Adam order is never the default. Both strings are required
+# together, and only resume forwards them.
+PROFILE_ARGS=()
+if user_set OPTIMIZER_ORDER_PROFILE || user_set OPTIMIZER_ORDER_EVIDENCE; then
+    if ! user_set OPTIMIZER_ORDER_PROFILE || ! user_set OPTIMIZER_ORDER_EVIDENCE; then
+        echo "ERROR: OPTIMIZER_ORDER_PROFILE and OPTIMIZER_ORDER_EVIDENCE must be set together" >&2
+        exit 1
+    fi
+    PROFILE_ARGS=(
+        --optimizer_order_profile "$OPTIMIZER_ORDER_PROFILE"
+        --optimizer_order_evidence "$OPTIMIZER_ORDER_EVIDENCE"
+    )
+fi
+
 case "$CMD" in
   preflight)
     "$PYTHON" -u block_amend_main.py --mode preflight \
@@ -170,7 +184,7 @@ case "$CMD" in
         --resume_checkpoint "$RESUME_CHECKPOINT" \
         --save_dir "$RESUME_DIR" \
         --require_model_variant csfi_fgrg_mgain_topk_v3 \
-        "${RESUME_EXTRA[@]}"
+        "${RESUME_EXTRA[@]}" "${PROFILE_ARGS[@]}"
     ;;
   val)
     if [[ -z "${MODEL_PATH:-}" || ! -f "$MODEL_PATH" ]]; then

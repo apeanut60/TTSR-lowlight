@@ -1,8 +1,13 @@
 """Optimizer identity for block-amend checkpoints.
 
-Adam restores moments by position. Legacy packs saved before an
-``optimizer_param_manifest`` therefore need an explicit, tested name order.
-A shape-only match against more than one known order is refused.
+New packs carry ``optimizer_param_manifest``. That manifest is the parameter
+identity. A pack without one does not get an order picked from moment shapes:
+a same-shape swap can still look unique. Restoring that Adam state requires
+an explicit ``optimizer_order_profile`` plus evidence, and the profile is only
+a human declaration of the historical constructor.
+
+State is read by the ids stored in ``param_groups[*]['params']``, not by
+assuming those ids are ``0 .. N-1``.
 """
 from __future__ import annotations
 
@@ -45,6 +50,23 @@ FGRG_774701E_CHILDREN = (
 PROFILE_LEGACY_B122247 = 'legacy_b122247'
 PROFILE_LEGACY_774701E = 'legacy_774701e_reordered'
 PROFILE_FGRG_774701E = 'fgrg_774701e'
+
+KNOWN_OPTIMIZER_PROFILES = (
+    PROFILE_LEGACY_B122247,
+    PROFILE_LEGACY_774701E,
+    PROFILE_FGRG_774701E,
+)
+
+_PROFILE_CHILDREN = {
+    PROFILE_LEGACY_B122247: LEGACY_B122247_CHILDREN,
+    PROFILE_LEGACY_774701E: LEGACY_774701E_CHILDREN,
+    PROFILE_FGRG_774701E: FGRG_774701E_CHILDREN,
+}
+
+PROFILE_BOUNDARY = (
+    'An explicit optimizer_order_profile is a human declaration of historical '
+    'source. It is not a proof that the running source matched that profile.'
+)
 
 
 def _strip_module(name: str) -> str:
@@ -112,191 +134,439 @@ def _child_names(module, child_order: Sequence[str], trainable_only: bool):
     return names, shapes
 
 
-def _state_slot(state, index):
-    if index in state:
-        return state[index]
-    key = str(index)
-    if key in state:
-        return state[key]
-    return None
-
-
-def _moment_shapes(saved_state, count: int) -> List[Optional[Tuple[int, ...]]]:
-    state = saved_state.get('state') or {}
-    shapes = []
-    for index in range(count):
-        slot = _state_slot(state, index)
-        if not slot or not torch.is_tensor(slot.get('exp_avg')):
-            shapes.append(None)
-            continue
-        shapes.append(tuple(int(s) for s in slot['exp_avg'].shape))
-    return shapes
-
-
 def _clone_slot(slot) -> Dict:
     out = {}
     for key, value in slot.items():
         if torch.is_tensor(value):
-            out[key] = value.detach().cpu().clone()
+            # ``step`` keeps the device it was saved with. Moment tensors are
+            # detached copies; ``load_state_dict`` moves those onto the
+            # parameter and leaves ``step`` where it is.
+            if key == 'step':
+                out[key] = value.detach().clone()
+            else:
+                out[key] = value.detach().cpu().clone()
         else:
             out[key] = value
     return out
 
 
-def _check_moments(slot, shape, name: str) -> None:
+def _require_adam_slot(slot, shape, name: str) -> None:
+    if not isinstance(slot, dict) or len(slot) == 0:
+        raise RuntimeError(
+            'Adam state for %s is present but empty. A missing slot means the '
+            'parameter was uninitialized; a present slot must be intact.'
+            % name)
     for key in ('exp_avg', 'exp_avg_sq'):
         value = slot.get(key)
-        if value is None:
-            continue
-        if tuple(value.shape) != tuple(shape):
+        if not torch.is_tensor(value):
+            raise RuntimeError(
+                'Adam state for %s is missing %s. This slot is damaged, not '
+                'an uninitialized parameter.' % (name, key))
+        if tuple(int(s) for s in value.shape) != tuple(shape):
             raise RuntimeError(
                 'Adam %s for %s has shape %s, parameter shape is %s'
                 % (key, name, tuple(value.shape), tuple(shape)))
+    if 'max_exp_avg_sq' in slot:
+        value = slot.get('max_exp_avg_sq')
+        if not torch.is_tensor(value) or tuple(int(s) for s in value.shape) != tuple(shape):
+            raise RuntimeError(
+                'Adam max_exp_avg_sq for %s does not match parameter shape %s'
+                % (name, tuple(shape)))
+    if 'step' not in slot:
+        raise RuntimeError('Adam state for %s is missing step' % name)
+    step = slot['step']
+    if torch.is_tensor(step):
+        if int(step.ndim) != 0:
+            raise RuntimeError('Adam step for %s is not a scalar' % name)
+    elif isinstance(step, bool) or not isinstance(step, (int, float)):
+        raise RuntimeError('Adam step for %s is not a scalar' % name)
+
+
+def _canon_id(value, label: str):
+    """One identity for an int and its canonical decimal string.
+
+    ``1`` and ``"1"`` are the same id. A second slot under the other spelling
+    is a conflict, not a second parameter. ``"01"`` is not a canonical int.
+    """
+    if isinstance(value, bool):
+        raise RuntimeError('illegal optimizer state id %r (%s)' % (value, label))
+    if isinstance(value, int):
+        return ('int', int(value))
+    if isinstance(value, str) and value.isdigit() and str(int(value)) == value:
+        return ('int', int(value))
+    if isinstance(value, str) and value:
+        return ('str', value)
+    raise RuntimeError('illegal optimizer state id %r (%s)' % (value, label))
+
+
+def _index_saved_state(saved_state):
+    """Return ``(state_by_id, ids_in_param_order)``.
+
+    Every non-empty state slot must belong to a saved parameter. Ids may be
+    sparse, large, or non-monotonic. Duplicate ids are refused.
+    """
+    raw = saved_state.get('state', None)
+    if not isinstance(raw, dict):
+        raise RuntimeError(
+            'optimizer checkpoint is missing state. An absent state dict is '
+            'not an empty optimizer.')
+    state = {}
+    spellings = {}
+    for key, slot in raw.items():
+        cid = _canon_id(key, 'state')
+        if cid in state:
+            raise RuntimeError(
+                'optimizer state ids %r and %r are one identity with two slots'
+                % (spellings[cid], key))
+        state[cid] = slot
+        spellings[cid] = key
+    ordered = []
+    owners = {}
+    groups = saved_state.get('param_groups') or []
+    for group_index, group in enumerate(groups):
+        params = group.get('params')
+        if not isinstance(params, list):
+            raise RuntimeError(
+                'optimizer param_groups[%d] has no params list' % group_index)
+        for position, raw_id in enumerate(params):
+            cid = _canon_id(raw_id, 'param_groups')
+            if cid in owners:
+                prev = owners[cid]
+                raise RuntimeError(
+                    'optimizer state id %s is used by group %s position %s '
+                    'and group %s position %s'
+                    % (cid[1], prev[0], prev[1], group_index, position))
+            owners[cid] = (group_index, position)
+            ordered.append(cid)
+    for cid in state:
+        if cid not in owners:
+            raise RuntimeError(
+                'Adam state id %s does not belong to any saved parameter. '
+                'A missed lookup is not an uninitialized optimizer.'
+                % (cid[1],))
+    return state, ordered
 
 
 def _profiles_for(variant: str):
     variant = str(variant or '')
     if variant == 'csfi_fgrg_mgain_topk_v3':
-        return ((PROFILE_FGRG_774701E, FGRG_774701E_CHILDREN),)
+        return (PROFILE_FGRG_774701E,)
     if variant in ('csfi_lfca_v1', 'csfi_lfca_mgain_topk_v2'):
-        return (
-            (PROFILE_LEGACY_B122247, LEGACY_B122247_CHILDREN),
-            (PROFILE_LEGACY_774701E, LEGACY_774701E_CHILDREN),
-        )
+        return (PROFILE_LEGACY_B122247, PROFILE_LEGACY_774701E)
     return ()
 
 
-def _match_profile(mainnet, current_names, current_shapes, moment_shapes, variant):
-    """Return (profile_name, old_names) or raise if the order is not unique."""
-    if not any(shape is not None for shape in moment_shapes):
-        return 'empty_optimizer_state', list(current_names)
-    matches = []
-    for profile, children in _profiles_for(variant):
-        names, shapes = _child_names(mainnet, children, trainable_only=True)
-        if len(names) != len(current_names) or len(shapes) != len(moment_shapes):
-            continue
-        if set(names) != set(current_names):
-            continue
-        ok = True
-        for saved, expected in zip(moment_shapes, shapes):
-            if saved is not None and tuple(saved) != tuple(expected):
-                ok = False
-                break
-        if ok:
-            matches.append((profile, names))
-    if len(matches) == 1:
-        return matches[0][0], matches[0][1]
-    if len(matches) == 0:
+def _variant_of(pack) -> str:
+    if not isinstance(pack, dict):
+        return ''
+    variant = pack.get('model_variant') or ''
+    if not variant and isinstance(pack.get('config'), dict):
+        variant = pack['config'].get('model_variant') or ''
+    return str(variant or '')
+
+
+def _main_module(model):
+    if hasattr(model, 'module') and hasattr(model.module, 'MainNet'):
+        return model.module.MainNet
+    if not hasattr(model, 'MainNet'):
         raise RuntimeError(
-            'Refusing to restore Adam state: this pack has no optimizer '
-            'parameter manifest, and its moment shapes do not match a tested '
-            'registration order for %s. Model weights can still be loaded '
-            'for inference.' % variant)
-    names = [item[0] for item in matches]
-    raise RuntimeError(
-        'Refusing to restore Adam state: moment shapes match more than one '
-        'known order (%s). Model weights can still be loaded for inference.'
-        % ', '.join(names))
+            'optimizer profile restore needs model.MainNet; this model has none')
+    return model.MainNet
 
 
-def _saved_group_counts(saved_state) -> List[int]:
-    groups = saved_state.get('param_groups') or []
-    return [len(group.get('params') or []) for group in groups]
-
-
-def restore_optimizer_state(model, opt, saved_state, pack) -> str:
-    """Load Adam state onto ``opt`` before any ``step``.
-
-    Returns the profile or ``manifest`` used. Raises before loading when the
-    mapping is incomplete or ambiguous.
-    """
-    if not isinstance(saved_state, dict) or 'param_groups' not in saved_state:
-        raise RuntimeError('optimizer checkpoint is missing param_groups')
-    manifest = optimizer_param_manifest(model, opt)
-    saved_manifest = None if not isinstance(pack, dict) else pack.get(
-        'optimizer_param_manifest')
-    current_names = []
-    current_shapes = []
-    for group in manifest['groups']:
-        current_names.extend(group['names'])
-        current_shapes.extend(tuple(shape) for shape in group['shapes'])
-    counts = _saved_group_counts(saved_state)
-    live_counts = [len(group['names']) for group in manifest['groups']]
-    if counts != live_counts:
+def _check_group_structure(saved_state, live) -> None:
+    saved_groups = saved_state.get('param_groups') or []
+    live_groups = live['groups']
+    if len(saved_groups) != len(live_groups):
         raise RuntimeError(
-            'Refusing to restore Adam state: group sizes saved %s do not match '
-            'the current optimizer %s.' % (counts, live_counts))
-    if saved_manifest:
-        old_names = _names_from_manifest(saved_manifest, live_counts)
-        how = 'manifest'
-    else:
-        variant = ''
-        if isinstance(pack, dict):
-            variant = pack.get('model_variant') or (
-                pack.get('config') or {}).get('model_variant') or ''
-        main = model.module.MainNet if hasattr(model, 'module') else model.MainNet
-        group0 = manifest['groups'][0]['names']
-        bare = [n[len('MainNet.'):] if n.startswith('MainNet.') else n
-                for n in group0]
-        moments = _moment_shapes(saved_state, len(group0))
-        how, old_bare = _match_profile(
-            main, bare,
-            [tuple(s) for s in manifest['groups'][0]['shapes']],
-            moments, variant)
-        prefix = 'MainNet.' if group0 and group0[0].startswith('MainNet.') else ''
-        old_names = [prefix + n for n in old_bare]
-        for group in manifest['groups'][1:]:
-            old_names.extend(group['names'])
-    if len(old_names) != len(current_names) or len(set(old_names)) != len(old_names):
+            'Refusing to restore Adam state: saved group count %d does not '
+            'match the current optimizer %d.'
+            % (len(saved_groups), len(live_groups)))
+    for index, (saved, group) in enumerate(zip(saved_groups, live_groups)):
+        width = len(saved.get('params') or [])
+        if width != len(group['names']):
+            raise RuntimeError(
+                'Refusing to restore Adam state: group %d (%s) saved %d '
+                'parameters and the current optimizer has %d.'
+                % (index, group['role'], width, len(group['names'])))
+        if 'role' in saved and saved['role'] != group['role']:
+            raise RuntimeError(
+                'Refusing to restore Adam state: saved group %d role %r does '
+                'not match current role %r. Group hyperparameters are not '
+                'moved across roles.'
+                % (index, saved.get('role'), group['role']))
+
+
+def _live_shapes(live) -> Dict[str, Tuple[int, ...]]:
+    shapes = {}
+    for group in live['groups']:
+        for name, shape in zip(group['names'], group['shapes']):
+            shapes[name] = tuple(int(s) for s in shape)
+    return shapes
+
+
+def _prefix_for(group_names: Sequence[str]) -> str:
+    if group_names and str(group_names[0]).startswith('MainNet.'):
+        return 'MainNet.'
+    return ''
+
+
+def _names_from_profile(model, live, profile: str, variant: str):
+    allowed = _profiles_for(variant)
+    if profile not in _PROFILE_CHILDREN:
         raise RuntimeError(
-            'Refusing to restore Adam state: parameter names are incomplete '
-            'or duplicated.')
-    if set(old_names) != set(current_names):
+            'unknown optimizer_order_profile %r. Known profiles: %s.'
+            % (profile, ', '.join(KNOWN_OPTIMIZER_PROFILES)))
+    if profile not in allowed:
+        known = ', '.join(allowed) if allowed else '(none)'
+        raise RuntimeError(
+            'optimizer_order_profile %r is not a tested order for '
+            'model_variant %r. Profiles for this variant: %s.'
+            % (profile, variant, known))
+    bare, bare_shapes = _child_names(
+        _main_module(model), _PROFILE_CHILDREN[profile], trainable_only=True)
+    group0 = live['groups'][0]
+    if group0['role'] != 'MainNet':
+        raise RuntimeError(
+            'optimizer profile %s applies to the MainNet group; current '
+            'group 0 is %s' % (profile, group0['role']))
+    prefix = _prefix_for(group0['names'])
+    names = [prefix + name for name in bare]
+    shapes = [tuple(shape) for shape in bare_shapes]
+    if len(names) != len(group0['names']) or set(names) != set(group0['names']):
+        raise RuntimeError(
+            'optimizer_order_profile %s does not name the current MainNet '
+            'group (freeze, variant, or registration does not match).'
+            % profile)
+    live_shapes = dict(zip(group0['names'], (
+        tuple(int(s) for s in shape) for shape in group0['shapes'])))
+    for name, shape in zip(names, shapes):
+        if live_shapes[name] != tuple(shape):
+            raise RuntimeError(
+                'optimizer_order_profile %s shape for %s is %s, current '
+                'parameter is %s' % (profile, name, shape, live_shapes[name]))
+    ordered = list(names)
+    for group in live['groups'][1:]:
+        ordered.extend(group['names'])
+    return ordered
+
+
+def _names_from_manifest(saved_manifest, live, saved_state) -> List[str]:
+    if not isinstance(saved_manifest, dict):
+        raise RuntimeError(
+            'optimizer_param_manifest is present but damaged (not an object). '
+            'Refusing to ignore it and guess an order.')
+    version = saved_manifest.get('version')
+    if version != MANIFEST_VERSION:
+        raise RuntimeError(
+            'optimizer_param_manifest version %r is not supported. Refusing '
+            'to ignore it and guess an order.' % (version,))
+    groups = saved_manifest.get('groups')
+    saved_groups = saved_state.get('param_groups') or []
+    if not isinstance(groups, list) or len(groups) != len(live['groups']):
+        raise RuntimeError(
+            'optimizer_param_manifest group count does not match this '
+            'optimizer. Refusing to ignore it and guess an order.')
+    if len(saved_groups) != len(groups):
+        raise RuntimeError(
+            'optimizer_param_manifest group count does not match the saved '
+            'param_groups. Refusing to ignore it and guess an order.')
+    ordered = []
+    seen = set()
+    for index, (spec, live_group, saved_group) in enumerate(
+            zip(groups, live['groups'], saved_groups)):
+        if not isinstance(spec, dict):
+            raise RuntimeError(
+                'optimizer_param_manifest group %d is damaged' % index)
+        role = spec.get('role')
+        names = spec.get('names')
+        shapes = spec.get('shapes')
+        params = saved_group.get('params') or []
+        if role != live_group['role']:
+            raise RuntimeError(
+                'optimizer_param_manifest group %d role %r does not match '
+                'current role %r. Different role groups are not reordered.'
+                % (index, role, live_group['role']))
+        if not isinstance(names, list) or not isinstance(shapes, list):
+            raise RuntimeError(
+                'optimizer_param_manifest group %d is missing names or shapes'
+                % index)
+        if len(names) != len(shapes) or len(names) != len(params) or len(names) != len(live_group['names']):
+            raise RuntimeError(
+                'optimizer_param_manifest group %d lengths names=%d shapes=%d '
+                'saved_params=%d live=%d'
+                % (index, len(names), len(shapes), len(params),
+                   len(live_group['names'])))
+        live_shapes = dict(zip(live_group['names'], live_group['shapes']))
+        for name in names:
+            if name in seen:
+                raise RuntimeError(
+                    'optimizer_param_manifest repeats parameter %s' % name)
+            seen.add(name)
+        if set(names) != set(live_group['names']):
+            raise RuntimeError(
+                'optimizer_param_manifest group %d (%s) members do not match '
+                'the current group. Parameters are not moved across roles.'
+                % (index, role))
+        for name, shape in zip(names, shapes):
+            if [int(s) for s in shape] != [int(s) for s in live_shapes[name]]:
+                raise RuntimeError(
+                    'optimizer_param_manifest shape for %s is %s, current '
+                    'parameter is %s' % (name, list(shape), list(live_shapes[name])))
+        ordered.extend(names)
+    if len(seen) != len(ordered):
+        raise RuntimeError('optimizer_param_manifest has duplicate names')
+    return ordered
+
+
+def _install_state(opt, saved_state, saved_names, state, ordered_ids, live):
+    if len(saved_names) != len(ordered_ids):
+        raise RuntimeError(
+            'saved parameter names (%d) and state ids (%d) do not line up'
+            % (len(saved_names), len(ordered_ids)))
+    name_to_id = {}
+    for name, cid in zip(saved_names, ordered_ids):
+        if name in name_to_id:
+            raise RuntimeError('saved parameter %s is listed twice' % name)
+        name_to_id[name] = cid
+    current = []
+    for group in live['groups']:
+        current.extend(group['names'])
+    if set(current) != set(saved_names):
         raise RuntimeError(
             'Refusing to restore Adam state: saved and current parameter '
             'names differ.')
-    _load_permuted(opt, saved_state, old_names, current_names, current_shapes)
-    return how
-
-
-def _names_from_manifest(saved_manifest, live_counts) -> List[str]:
-    if not isinstance(saved_manifest, dict) or saved_manifest.get('version') != MANIFEST_VERSION:
-        raise RuntimeError(
-            'optimizer_param_manifest version %r is not supported'
-            % (None if not isinstance(saved_manifest, dict)
-               else saved_manifest.get('version')))
-    groups = saved_manifest.get('groups')
-    if not isinstance(groups, list) or [len(g.get('names') or []) for g in groups] != live_counts:
-        raise RuntimeError(
-            'optimizer_param_manifest group sizes do not match this optimizer')
-    names = []
-    for group in groups:
-        names.extend(group['names'])
-    return names
-
-
-def _load_permuted(opt, saved_state, old_names, new_names, new_shapes) -> None:
-    old_index = {name: index for index, name in enumerate(old_names)}
-    state = saved_state.get('state') or {}
+    shapes = _live_shapes(live)
     new_state = {}
-    for new_i, name in enumerate(new_names):
-        slot = _state_slot(state, old_index[name])
-        if slot is None:
+    nonempty = 0
+    for new_index, name in enumerate(current):
+        cid = name_to_id[name]
+        if cid not in state:
             continue
-        _check_moments(slot, new_shapes[new_i], name)
-        new_state[new_i] = _clone_slot(slot)
-    rebuilt = {
-        'state': new_state,
-        'param_groups': [],
-    }
+        slot = state[cid]
+        _require_adam_slot(slot, shapes[name], name)
+        new_state[new_index] = _clone_slot(slot)
+        nonempty += 1
+    if len(state) != nonempty:
+        raise RuntimeError(
+            'Adam restore dropped saved state (%d slots, %d installed)'
+            % (len(state), nonempty))
+    rebuilt_groups = []
     cursor = 0
-    for saved_group, live_group in zip(
-            saved_state['param_groups'], opt.param_groups):
-        width = len(live_group['params'])
-        group = {k: v for k, v in saved_group.items() if k != 'params'}
-        if 'role' in live_group:
-            group['role'] = live_group['role']
+    for saved_group, live_group in zip(saved_state['param_groups'], live['groups']):
+        width = len(live_group['names'])
+        group = {key: value for key, value in saved_group.items() if key != 'params'}
+        group['role'] = live_group['role']
         group['params'] = list(range(cursor, cursor + width))
-        rebuilt['param_groups'].append(group)
+        rebuilt_groups.append(group)
         cursor += width
-    opt.load_state_dict(rebuilt)
+    reordered = False
+    offset = 0
+    for group in live['groups']:
+        width = len(group['names'])
+        if saved_names[offset:offset + width] != group['names']:
+            reordered = True
+        offset += width
+    opt.load_state_dict({'state': new_state, 'param_groups': rebuilt_groups})
+    return reordered, nonempty
+
+
+def _basis(method: str, profile: str, evidence: str, version, reordered: bool) -> Dict:
+    return {
+        'method': method,
+        'profile': profile or '',
+        'evidence': evidence or '',
+        'manifest_version': version,
+        'reordered': bool(reordered),
+        'boundary': PROFILE_BOUNDARY,
+    }
+
+
+def _dirty_blocks(pack, evidence: str) -> None:
+    git = pack.get('git') if isinstance(pack, dict) else None
+    if isinstance(git, dict) and git.get('dirty') is True:
+        if 'dirty' not in str(evidence or '').lower():
+            raise RuntimeError(
+                'This checkpoint records a dirty tree. A commit id is not '
+                'enough to identify the source. optimizer_order_evidence '
+                'must acknowledge that the tree was dirty.')
+
+
+def restore_optimizer_state(
+        model, opt, saved_state, pack, *,
+        order_profile: str = '', order_evidence: str = '') -> Dict:
+    """Load Adam state onto ``opt`` before any further ``step``.
+
+    Returns a record of how identity was established. On failure ``opt`` is
+    left unchanged: validation finishes before ``load_state_dict``.
+    """
+    if not isinstance(saved_state, dict) or 'param_groups' not in saved_state:
+        raise RuntimeError('optimizer checkpoint is missing param_groups')
+    profile = str(order_profile or '').strip()
+    evidence = str(order_evidence or '')
+    if profile and profile not in KNOWN_OPTIMIZER_PROFILES:
+        raise RuntimeError(
+            'unknown optimizer_order_profile %r. Known profiles: %s.'
+            % (profile, ', '.join(KNOWN_OPTIMIZER_PROFILES)))
+    live = optimizer_param_manifest(model, opt)
+    _check_group_structure(saved_state, live)
+    state, ordered_ids = _index_saved_state(saved_state)
+    manifest_present = isinstance(pack, dict) and 'optimizer_param_manifest' in pack
+    if manifest_present:
+        if profile:
+            raise RuntimeError(
+                'optimizer_order_profile cannot override an '
+                'optimizer_param_manifest')
+        saved_names = _names_from_manifest(
+            pack.get('optimizer_param_manifest'), live, saved_state)
+        reordered, _count = _install_state(
+            opt, saved_state, saved_names, state, ordered_ids, live)
+        version = pack['optimizer_param_manifest'].get('version')
+        return _basis('manifest', '', '', version, reordered)
+    if len(state) == 0:
+        if profile:
+            if not evidence.strip():
+                raise RuntimeError(
+                    '--optimizer_order_evidence is required with '
+                    '--optimizer_order_profile. The profile is a human '
+                    'declaration of source, not a proof.')
+            _dirty_blocks(pack, evidence)
+            saved_names = _names_from_profile(
+                model, live, profile, _variant_of(pack))
+            reordered, _count = _install_state(
+                opt, saved_state, saved_names, state, ordered_ids, live)
+            basis = _basis('empty_state', profile, evidence.strip(), None, reordered)
+            return basis
+        saved_names = []
+        for group in live['groups']:
+            saved_names.extend(group['names'])
+        reordered, _count = _install_state(
+            opt, saved_state, saved_names, state, ordered_ids, live)
+        return _basis('empty_state', '', '', None, reordered)
+    if not profile:
+        raise RuntimeError(
+            'Refusing to restore a non-empty Adam state without parameter '
+            'identity. This pack has no optimizer_param_manifest. Shape '
+            'sequences are not used to choose a source. Known explicit '
+            'profiles: %s. Pass --optimizer_order_profile and '
+            '--optimizer_order_evidence only as a human declaration after '
+            'checking the frozen source. Model weights can still be '
+            'strict-loaded for inference. Moments will not be cleared and '
+            'this will not be turned into a warm-start.'
+            % ', '.join(KNOWN_OPTIMIZER_PROFILES))
+    if not evidence.strip():
+        raise RuntimeError(
+            '--optimizer_order_evidence is required with '
+            '--optimizer_order_profile. The profile is a human declaration '
+            'of source, not a proof.')
+    _dirty_blocks(pack, evidence)
+    saved_names = _names_from_profile(model, live, profile, _variant_of(pack))
+    # Moment shapes confirm the declared order. They do not select it.
+    shapes = _live_shapes(live)
+    for name, cid in zip(saved_names, ordered_ids):
+        if cid not in state:
+            continue
+        _require_adam_slot(state[cid], shapes[name], name)
+    reordered, _count = _install_state(
+        opt, saved_state, saved_names, state, ordered_ids, live)
+    return _basis('explicit_profile', profile, evidence.strip(), None, reordered)

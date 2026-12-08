@@ -494,6 +494,10 @@ def build_checkpoint_pack(
     run_id: str,
     rng_state: Dict,
     metric_protocol: str,
+    epoch_commit_protocol: str = '',
+    epoch_commit_id: str = '',
+    epoch_metrics=None,
+    validation_summary=None,
 ) -> Dict:
     model_sd = {
         k.replace('module.', ''): v.detach().cpu()
@@ -519,7 +523,7 @@ def build_checkpoint_pack(
                 % missing_layout)
     from block_amend_optim import optimizer_param_manifest
     manifest = optimizer_param_manifest(model, opt)
-    return {
+    pack = {
         'checkpoint_schema_version': CHECKPOINT_SCHEMA_VERSION,
         'model_variant': config['model_variant'],
         'model_state_dict': model_sd,
@@ -539,6 +543,12 @@ def build_checkpoint_pack(
         'split_identity': dict(split_identity),
         'rng': rng_state,
     }
+    if epoch_commit_protocol:
+        pack['epoch_commit_protocol'] = epoch_commit_protocol
+        pack['epoch_commit_id'] = epoch_commit_id
+        pack['epoch_metrics'] = epoch_metrics
+        pack['validation_summary'] = validation_summary
+    return pack
 
 
 def require_resume_fields(raw: Dict, path: str = '') -> None:

@@ -108,7 +108,7 @@ def _roundtrip(state):
     return torch.load(buf)
 
 
-def _run_restore(hist_cls, kwargs, variant, freeze=''):
+def _run_restore(hist_cls, kwargs, variant, freeze='', profile='legacy_b122247'):
     from block_amend_main import build_optimizer
     from block_amend_optim import restore_optimizer_state
     from trainer import Trainer
@@ -139,7 +139,13 @@ def _run_restore(hist_cls, kwargs, variant, freeze=''):
         Trainer.freeze_mainnet_stages(cur, freeze)
     cur_opt, _sched = build_optimizer(cur, _opt_args())
     pack = {'model_variant': variant, 'config': {'model_variant': variant}}
-    how = restore_optimizer_state(cur, cur_opt, packed_opt, pack)
+    how = restore_optimizer_state(
+        cur, cur_opt, packed_opt, pack,
+        order_profile=profile,
+        order_evidence='test fixture: constructor loaded from the frozen commit named by this profile')
+    assert how['method'] == 'explicit_profile'
+    assert how['profile'] == profile
+    assert 'human declaration' in how['boundary']
     got = _moments(cur, cur_opt)
     ref = _moments(old, old_opt)
     assert set(got) == set(ref)
@@ -162,7 +168,7 @@ def _run_restore(hist_cls, kwargs, variant, freeze=''):
         assert torch.equal(after_new[name][1], value[1]), name
     ref_names = [n for n in got if n.startswith('RefCorrection.')]
     assert ref_names and all(got[n][2] == 2 for n in ref_names)
-    return how
+    return profile
 
 
 def test_legacy_adam_cross_commit():
@@ -219,8 +225,12 @@ def test_legacy_adam_cross_commit():
     assert re_names[same_shape_swap[0]] != cur_names[same_shape_swap[0]]
     how = restore_optimizer_state(
         old_wrap, cur_opt, saved,
-        {'model_variant': 'csfi_lfca_mgain_topk_v2'})
-    assert how == 'legacy_774701e_reordered'
+        {'model_variant': 'csfi_lfca_mgain_topk_v2'},
+        order_profile='legacy_774701e_reordered',
+        order_evidence='test fixture: constructor loaded from commit 774701e')
+    assert how['method'] == 'explicit_profile'
+    assert how['profile'] == 'legacy_774701e_reordered'
+    assert how['reordered'] is True
     got = _moments(old_wrap, cur_opt)
     ref = _moments(re_wrap, re_opt)
     for name, value in ref.items():
@@ -246,36 +256,30 @@ def test_legacy_adam_cross_commit():
             assert torch.allclose(re_sd[name], param), name
     print('774701e legacy remap ok', shape_mismatch[1], '->', shape_mismatch[3])
 
-    # No tested profile: refuse before load, and therefore before step.
-    from block_amend_optim import _match_profile, _child_names, LEGACY_B122247_CHILDREN, LEGACY_774701E_CHILDREN
-    bare = [n.split('.', 1)[1] for n in cur_names]
-    moments = []
-    b_names, b_shapes = _child_names(old_main, LEGACY_B122247_CHILDREN, True)
-    e_names, e_shapes = _child_names(old_main, LEGACY_774701E_CHILDREN, True)
-    for left, right in zip(b_shapes, e_shapes):
-        moments.append(None if left != right else left)
-    try:
-        _match_profile(old_main, bare, b_shapes, moments, 'csfi_lfca_mgain_topk_v2')
-    except RuntimeError as exc:
-        assert 'more than one' in str(exc)
-    else:
-        raise AssertionError('ambiguous historical order should be refused')
-    garbage = _roundtrip(saved)
-    slot = garbage['state'][0]
-    slot['exp_avg'] = torch.zeros(1, 1, 1, 1)
-    slot['exp_avg_sq'] = torch.zeros(1, 1, 1, 1)
+    # A unique shape match is not a source. This pack is the 774701e order.
     held = _Wrap(old_cls(**v2))
     fresh, _sched = build_optimizer(held, _opt_args())
     try:
         restore_optimizer_state(
-            held, fresh, garbage,
+            held, fresh, saved,
             {'model_variant': 'csfi_lfca_mgain_topk_v2'})
     except RuntimeError as exc:
-        assert 'Refusing' in str(exc)
+        assert 'Shape sequences are not used' in str(exc)
+        assert 'legacy_774701e_reordered' in str(exc)
     else:
-        raise AssertionError('unknown moment shapes should be refused')
+        raise AssertionError('unique shape match must not select a profile')
     assert fresh.state == {}
-    print('unknown and ambiguous optimizer packs refused')
+    try:
+        restore_optimizer_state(
+            held, fresh, saved,
+            {'model_variant': 'csfi_lfca_mgain_topk_v2'},
+            order_profile='legacy_774701e_reordered', order_evidence='')
+    except RuntimeError as exc:
+        assert 'evidence' in str(exc)
+    else:
+        raise AssertionError('profile without evidence must be refused')
+    assert fresh.state == {}
+    print('unknown optimizer packs refused without an explicit profile')
 
 
 def test_fgrg_optimizer_roundtrip():
@@ -326,7 +330,8 @@ def test_fgrg_optimizer_roundtrip():
     opt2, _ = build_optimizer(other, _opt_args())
     how = restore_optimizer_state(
         other, opt2, packed['optimizer_state_dict'], packed)
-    assert how == 'manifest'
+    assert how['method'] == 'manifest'
+    assert how['profile'] == ''
     _step(wrap, opt, x)
     _step(other, opt2, x)
     live = dict(wrap.named_parameters())
@@ -429,6 +434,8 @@ def test_script_parser_contract():
                       '--train_ref_subdir', '--match_topk', '--loss_recipe'):
         assert forbidden not in resume, forbidden
         assert forbidden not in val, forbidden
+    assert '--optimizer_order_profile' not in resume
+    assert '--optimizer_order_evidence' not in resume
     assert resume[resume.index('--require_model_variant') + 1] == 'csfi_fgrg_mgain_topk_v3'
     assert val[val.index('--eval_split') + 1] == 'val'
     from block_amend_ckpt import explicit_cli_dests
@@ -799,12 +806,16 @@ def test_loss_recipe_and_terms():
     loaded = json.load(open(path))
     assert loaded['epoch'] == 1
     assert isinstance(loaded['terms']['total_loss'], float)
+    again = write_epoch_metrics(dest, record)
+    assert again == path
+    conflict = dict(record)
+    conflict['global_step'] = 99
     try:
-        write_epoch_metrics(dest, record)
+        write_epoch_metrics(dest, conflict)
     except RuntimeError as exc:
-        assert 'second time' in str(exc)
+        assert 'conflict' in str(exc)
     else:
-        raise AssertionError('duplicate epoch must be refused')
+        raise AssertionError('conflicting epoch record must be refused')
     print('sample-weighted epoch terms ok')
 
 

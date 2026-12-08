@@ -38,10 +38,27 @@ def main(argv=None):
     parser.add_argument('--cpu', action='store_true')
     parser.add_argument('--num-workers', type=int, default=4)
     parser.add_argument(
+        '--optimizer-order-profile', default='',
+        help='Historical Adam order for a source pack with no manifest. '
+             'Not selected automatically.')
+    parser.add_argument(
+        '--optimizer-order-evidence', default='',
+        help='Human declaration of why that profile matches the pack.')
+    parser.add_argument(
         '--allow-other-dataset', action='store_true',
         help='Keep the same entry for a later Huawei/Nikon pack. '
              'Requires an explicit --source and --split-dir. Does not run by default.')
     args = parser.parse_args(argv)
+    profile = str(args.optimizer_order_profile or '')
+    evidence = str(args.optimizer_order_evidence or '')
+    if bool(profile) != bool(evidence.strip()):
+        raise SystemExit(
+            'optimizer-order-profile and optimizer-order-evidence must be set together')
+    if profile:
+        from block_amend_optim import KNOWN_OPTIMIZER_PROFILES
+        if profile not in KNOWN_OPTIMIZER_PROFILES:
+            raise SystemExit(
+                'unknown optimizer_order_profile %r' % profile)
     if args.dataset != 'lolv2_real':
         if not args.allow_other_dataset:
             raise SystemExit(
@@ -61,7 +78,9 @@ def main(argv=None):
             report['training_started'], report['smoke']))
         return
     if args.command == 'continue':
-        summary = continue_pair(args.run_dir, cpu=args.cpu)
+        summary = continue_pair(
+            args.run_dir, cpu=args.cpu,
+            order_profile=profile, order_evidence=evidence)
         print(summary['primary'])
         return
     if args.command == 'execute':
@@ -69,14 +88,19 @@ def main(argv=None):
             raise SystemExit('num-workers must be >= 0')
         summary = execute_pair(
             args.run_dir, args.source, args.split_dir,
-            num_workers=args.num_workers, cpu=args.cpu)
+            num_workers=args.num_workers, cpu=args.cpu,
+            order_profile=profile, order_evidence=evidence)
         print(summary['primary'])
         return
     if args.command == 'resume-c0':
-        print(resume_arm(args.run_dir, ARM_C0, cpu=args.cpu))
+        print(resume_arm(
+            args.run_dir, ARM_C0, cpu=args.cpu,
+            order_profile=profile, order_evidence=evidence))
         return
     if args.command == 'resume-c1':
-        print(resume_arm(args.run_dir, ARM_C1, cpu=args.cpu))
+        print(resume_arm(
+            args.run_dir, ARM_C1, cpu=args.cpu,
+            order_profile=profile, order_evidence=evidence))
         return
     if args.command == 'summarize':
         print(summarize(args.run_dir)['primary'])

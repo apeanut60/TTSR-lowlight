@@ -190,6 +190,13 @@ SAVE_DIR="$ROOT/$RUN" \
 RESUME_CHECKPOINT="$ROOT/$RUN/checkpoint_last.pt" \
   bash train/train_block_amend_fgrg_v3.sh resume
 
+# 无清单的历史 pack 才需要下面两行。profile 和 evidence 都是占位，
+# 不是对某一次真实训练来源的判断。普通 FGRG resume 不要加它们。
+# OPTIMIZER_ORDER_PROFILE=legacy_b122247 \
+# OPTIMIZER_ORDER_EVIDENCE="<该 pack 对应的 run、冻结源码或核验说明>" \
+# RESUME_CHECKPOINT="<historical pack without optimizer_param_manifest>" \
+#   bash train/train_block_amend_fgrg_v3.sh resume
+
 MODEL_PATH="$ROOT/$RUN/checkpoint_best_val_psnr.pt" \
 VAL_DIR="$ROOT/$RUN/val_internal" \
   bash train/train_block_amend_fgrg_v3.sh val
@@ -220,19 +227,27 @@ resume 和 eval 在读 pack 之前只处理废弃的 `igab_*` 别名，以及明
 
 `csfi_lfca_v1` 和 `csfi_lfca_mgain_topk_v2` 恢复 `b122247` 的注册顺序：共享编码器之后是 `conv11_head`、`RB11`、`conv11_tail`，然后下一尺度的 head，增益头在两处外挂 LFCA 之前，最后是 MergeTail 和两个可选头。FGRG 仍按 `774701e` 的六组顺序注册，计算图没有改。
 
-新保存的 pack 增加 `optimizer_param_manifest`，`version` 为 1。名字来自 optimizer 里的 Parameter 到 `named_parameters()` 的对应关系，顺序与每个 `param_group` 相同。buffer 不计入。恢复时先核对接组名字、顺序和 shape，再 `load_state_dict`。Adam 的 `exp_avg` 和 `exp_avg_sq` 按参数 shape 检查。`step` 是标量。还没有梯度、因此没有 state 的参数不视为损坏。
+新保存的 pack 带 `optimizer_param_manifest`，`version` 为 1。名字来自 optimizer 里的 Parameter 到 `named_parameters()` 的对应关系。buffer 不计入。恢复时核对 version、组数、每组 role、成员集合、名字唯一性和每个名字的 shape，再按保存的 state id 装入当前顺序。同一 role 组内允许按名字重排。role 顺序或成员变化会拒绝，组的学习率留在原来的组上。
 
-没有这份清单的历史 pack 不按 commit 字符串猜测：
+Adam 的 `exp_avg`、`exp_avg_sq`，以及存在时的 `max_exp_avg_sq`，必须和该参数 shape 一致。`step` 只要求是标量，不要求等于参数 shape，也不搬到参数所在设备。某个参数的真实 state id 没有槽，表示它还没有动量，不会补成零。槽在但缺字段，视为损坏。
 
-| 来源 | 处理 |
+state id 使用 `param_groups` 里保存的值。可以不连续、很大、不递增。整数 `1` 和字符串 `"1"` 是同一个 id，不能同时各占一个槽。不属于任何参数的 state 会拒绝。校验全部通过之后才 `load_state_dict`；失败时当前 optimizer 保持原样。
+
+没有清单时，moment 的 shape 序列不能用来选择来源。两个同 shape 参数对调后，序列仍可能只符合某一个已知顺序。默认拒绝恢复非空 Adam，不把动量清空，也不降级成 warm-start。模型权重仍然可以 strict load，用于推理。
+
+只有在调用者显式给出下面三个已经测试过的 profile 之一，并同时给出来源说明时，才按该声明恢复无清单的历史 pack：
+
+| profile | 声明的 MainNet 构造顺序 |
 | --- | --- |
-| moment shape 序列只符合 `legacy_b122247` | 按该名字顺序重排后恢复 |
-| 只符合 `774701e` 重排后的 legacy 顺序 | 按该名字顺序重排后恢复 |
-| FGRG，且 shape 序列符合当前六组顺序 | 按该顺序恢复 |
-| optimizer state 为空 | 直接加载，没有可错配的动量 |
-| 同时符合多个顺序，或哪一个都不符合 | 在 `optimizer.step` 之前拒绝恢复。模型权重仍可 strict load 做推理 |
+| `legacy_b122247` | `b122247` 的 legacy 注册顺序 |
+| `legacy_774701e_reordered` | `774701e` 里重排后的 legacy 顺序 |
+| `fgrg_774701e` | `774701e` 的六组 FGRG 顺序 |
 
-`774701e` 期间如果实际跑过重排后的 legacy 代码，它的 pack 没有清单，但 shape 序列能唯一对上 `legacy_774701e_reordered`。对不上或同时对上两个顺序时拒绝，不按 shape 猜同名替代。原始 checkpoint 不改写。
+这是人工声明，不是程序证明当时的源码就是这个顺序。pack 里如果记录了 dirty tree，说明里必须承认 dirty。清单存在时不允许用 profile 覆盖它；清单损坏、版本未知或和内容冲突时直接拒绝，不会退回去猜。`state` 这个字典本身为空，才是没有动量；用错 id 找不到槽不是“尚未初始化”。空 state 也要通过组大小和 role 检查。
+
+普通 FGRG resume 不传 profile。从第一次保存起，新 pack 自己带清单。启动脚本只有在同时设置了 `OPTIMIZER_ORDER_PROFILE` 和 `OPTIMIZER_ORDER_EVIDENCE` 时才把它们传给 resume。
+
+恢复记录写在 `run_meta.json` 的 `resume_history` 里，包括源 checkpoint 路径和 SHA256、用的是清单还是显式 profile、profile 名称、来源说明、清单版本，以及组内是否真的重排过。原始 checkpoint 不改写。
 
 ### 固定划分
 
@@ -248,7 +263,30 @@ fresh 的非空目录检查通过之后，才把已核验清单复制到新 run 
 
 没有 `msgrad_w` 的旧 pack 保持权重 0 和旧 loss。已经写了 `msgrad_w=0.1` 和固定 `loss_recipe`、但缺部分配方字段的 pack，只按这份已知定义补齐，并记 `msgrad_recipe_source=resolved_from_historical_fixed_recipe`。已有字段和固定定义冲突则拒绝。新 pack 的来源记为 `fixed_recipe_v1`。
 
-每个完成的 epoch 原子写入 `train_metrics_epXXXXX.json`。分项按 batch 样本数加权，epoch 末一次读回。`lr_used_this_epoch` 是 `scheduler.step` 之前的学习率，`lr_next_epoch` 是之后的。`msgrad_w=0` 且没有计算 raw 梯度项时，这些 raw 字段是 JSON `null`，加权贡献记 0。同一 epoch 的文件已存在时拒绝再写，避免 resume 把该轮计两次。
+分项按 batch 样本数加权，在内存里汇总。`lr_used_this_epoch` 是 `scheduler.step` 之前的学习率，`lr_next_epoch` 是之后的。`msgrad_w=0` 且没有计算 raw 梯度项时，这些 raw 字段是 JSON `null`，加权贡献记 0。
+
+### epoch 提交
+
+协议名是 `last_authoritative_v1`。`checkpoint_last.pt` 的原子替换是该 epoch 的提交点。train/val JSON、best 和可选的 `checkpoint_epoch_XXXX.pt` 都从这份 pack 派生。控制台进度不是提交凭证。验证过程中的图也不当作该轮已完成。
+
+一次正常 epoch 的顺序是：optimizer 更新，`scheduler.step` 一次，在内存汇总训练指标，按原来的 `val_every` 做内部验证并更新 best 记账，捕获 RNG，把 `epoch_commit_protocol`、`epoch_commit_id`、`epoch_metrics` 和 `validation_summary`（没验证就是 `null`）放进 pack，原子写入 last。last 成功之后才写 best、snapshot 和 JSON。`epoch_commit_id` 来自操作系统熵，不消耗训练用的 Python、NumPy 或 Torch RNG。同一轮的派生 JSON 使用同一个 id。
+
+last 成功之后如果 best、snapshot 或 JSON 失败，进程退出，不进入下一轮。resume 在创建下一轮 iterator 之前，用已提交的 last 补上缺失的派生文件，然后从 `last.epoch + 1` 继续，不重复已提交轮的 optimizer 更新和 `scheduler.step`。
+
+和 last 语义相同的 JSON 可以再写一次。`run_id`、epoch、`global_step`、commit id 或指标不同就停止，不因为文件名相同就覆盖。比较的是内容，不看缩进和键顺序；数字按 JSON 往返规范化，不用容差抹平差异。
+
+同 run、epoch 晚于 last 的 `train_metrics_epXXXXX.json` / `val_metrics_epXXXXX.json`，如果确认不是“拿更旧 snapshot 在原目录回退”，就原样移入 `recovery_orphans/<记录>/`，并记下原路径、SHA256、原因和恢复基点。不删除字节，不覆盖已有归档。`run_id` 对不上或认不出的文件不自动归档。指定本 run 里更旧的 best 或 snapshot 做原目录回退会被拒绝，后续真实记录留在原地。本轮没有自动另建回退实验。
+
+best 的四种情况：
+
+1. `last.best_epoch == last.epoch`，但 best 缺失或仍是同 run 更早的合法 best：用 last 里的同一份 pack 补写 best。
+2. `last.best_epoch` 更早，且 best 缺失：只从能核对上的 `checkpoint_epoch_XXXX.pt` 恢复。没有就不把当前权重新标成那一次 best，直接停止。
+3. 磁盘上的 best 比 last 更新，或分数高于 last 的记账：不覆盖，不降低记账，停止并说明冲突。
+4. 还没有成功的 best：允许缺文件，不凭空生成。
+
+旧 pack 没有 `epoch_metrics` 时不编造 loss。已有且对得上的日志保留；缺失的统计写成 `historical_metrics=not_recorded`。之后的新 epoch 使用上面的协议。
+
+这里覆盖的是本轮测试过的提交和中断点：验证前、验证中、last 替换前、last 之后的 best / snapshot / JSON，以及只写成一个 JSON。不承诺任意文件系统或任意掉电都安全。C0/C1 的 jsonl 仍由原来的 v3 流程在 checkpoint 之前追加；那条日志不会因为同名而挡住 resume，本轮没有改写那套 20 epoch 协议。Adam 恢复和 FGRG 正式入口共用同一套身份规则。
 
 ### 本轮测试
 
@@ -258,10 +296,25 @@ fresh 的非空目录检查通过之后，才把已核验清单复制到新 run 
 python tests/test_fgrg_engineering.py
 ```
 
-其中四类脚本子命令都通过真实 parser；b122247 的 v1/v2（含 `freeze_stages=stage1` 和独立 RefCorrection 组）以及 `774701e` 重排 legacy 状态都能恢复并完成下一步更新；来源不明或同时符合两个顺序的 Adam 状态在 step 之前被拒绝。显式 split、缺清单内参考、split 身份冲突、partial 只删缺参考、缺 GT 拒绝，都在临时数据上通过。梯度配方进入 checkpoint，冲突字段被拒绝，权重只乘一次。
+其中四类脚本子命令都通过真实 parser；b122247 的 v1/v2（含 `freeze_stages=stage1` 和独立 RefCorrection 组）以及 `774701e` 重排 legacy 状态在显式 profile 下都能恢复并完成下一步更新。没有清单、也没有显式 profile 时直接拒绝，不再因为 shape 序列刚好唯一就选定来源。显式 split、缺清单内参考、split 身份冲突、partial 只删缺参考、缺 GT 拒绝，都在临时数据上通过。梯度配方进入 checkpoint，冲突字段被拒绝，权重只乘一次。
 
 正式 main 路径用标注过的微型 FGRG（`n_feats=16`，`2+2+2+2`，LTE stub，合成图）走完 preflight、1 个 epoch、resume、内部 val。默认宽度 4,327,576 由 `tests/test_csfi_fgrg_v3.py` 的参数核算对过，没有用这个宽度做 CPU 短训。
 
-相关旧测试通过：`test_fgrg.py`、`test_csfi_fgrg_v3.py`、`test_multiscale_gradient_loss.py`、`test_v3_msgrad_pair.py`、`test_mgain_topk_v2.py`（v2 主干仍是 4,116,372）、`test_csfi_unet_stage_a.py`、`test_block_amend_round2.py`、`test_block_amend_round3.py`（含一次真实 CUDA resume smoke）、`test_block_amend_baseline.py`、`test_block_amend_lfca.py`。`test_tiled_blending.py` 没有 `__main__`，五个测试函数单独调用后通过。`test_block_amend_lfca.py` 第一次失败是因为 resume 在读 pack 前不再把非法 variant 填成 v1，显式的 `csfi_igab_v0` 当时变成了锁定冲突而不是 `SystemExit`；补上“显式且当前不能构建的 variant 直接拒绝”之后，该文件通过。
+上一轮相关旧测试当时通过：`test_csfi_unet_stage_a.py`、`test_block_amend_round3.py`（含一次真实 CUDA resume smoke）、`test_block_amend_baseline.py`。`test_tiled_blending.py` 没有 `__main__`，五个测试函数当时单独调用后通过。这四项本轮没有重跑。
+
+### 恢复可靠性
+
+同一环境和同一条 CPU / LTE stub 边界。没有启动正式训练，没有重测显存，也没有为 11 月 27 日的真实 checkpoint 选择 profile。
+
+`tests/test_fgrg_recovery.py` 用临时数据和微型模型通过了这些路径：
+
+- 旧顺序下 epoch 2 的训练日志已经存在、last 仍是 epoch 1。resume 把那份同 run 日志原样归档，再从 epoch 1 重跑并提交 epoch 2。
+- 七个中断点（验证前、验证中、last 替换前、best 前、snapshot 中、JSON 前、只写成 train JSON）之后，连续跑两轮的权重、Adam moment 和 step、scheduler、RNG、best 权重以及 loss 分项与恢复结果一致。last 提交前失败会重跑该轮；提交后失败只补派生文件，scheduler 停在 2，不把已提交轮再更新一次。
+- 同 commit 重复补写不产生第二份归档。run_id 不同、指标冲突、best 领先 last、更早 best 缺失且没有对应 snapshot、从旧 snapshot 回退原目录，都会拒绝且不改已有字节。没有 `epoch_metrics` 的旧 pack 标成历史未记录，不编造 loss。
+- 只交换两个同 shape 参数时，shape 序列仍唯一符合 `legacy_b122247`，默认拒绝。附上真实 manifest 后按名字恢复到原来的 moment。
+- state id 改成不连续的大整数、字符串 id、以及缺一个槽，都能按名字恢复；多余 state、重复 id、损坏 manifest 在 `load_state_dict` 之前拒绝。CUDA 可用时 moment 跟到参数设备，`step` 留在 CPU。
+- `b122247` legacy、`774701e` reordered legacy、`774701e` FGRG 都在显式 profile 和测试证据下恢复，并完成同一次下一步更新。错 profile、缺证据、dirty 记录未被说明时拒绝。权重前向不依赖这份 profile。
+
+本轮又跑过：`test_fgrg.py`、`test_multiscale_gradient_loss.py`、`test_csfi_fgrg_v3.py`（MainNet 仍是 4,327,576，v2 仍是 4,116,372）、`test_v3_msgrad_pair.py`、`test_block_amend_round2.py`（含 atomic 保存失败保留旧文件）、`test_mgain_topk_v2.py`、`test_block_amend_lfca.py`，以及更新后的 `test_fgrg_engineering.py`。这些都通过。没有重新做画质评测或显存实验。
 
 

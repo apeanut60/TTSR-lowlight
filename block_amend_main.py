@@ -156,6 +156,16 @@ def build_parser():
                    choices=['fresh', 'lte_only', 'inference'])
     p.add_argument('--init_checkpoint', type=str, default='')
     p.add_argument('--resume_checkpoint', type=str, default='')
+    p.add_argument(
+        '--optimizer_order_profile', type=str, default='',
+        help='Historical Adam parameter order for a pack that has no '
+             'optimizer_param_manifest. Empty by default; never chosen from '
+             'moment shapes. One of legacy_b122247, '
+             'legacy_774701e_reordered, fgrg_774701e.')
+    p.add_argument(
+        '--optimizer_order_evidence', type=str, default='',
+        help='Why the selected profile matches this pack. A human '
+             'declaration of source, not a proof.')
     p.add_argument('--model_path', type=str, default='',
                    help='Eval: a complete checkpoint pack (config + model_variant). '
                         'A bare state_dict is refused.')
@@ -527,6 +537,8 @@ def evaluate_loader(model, loader, args, device, save_dir=None, tag='val',
                 model, lr, lrsr, ref, refsr,
                 tile_size=args.tile_size, overlap=args.tile_overlap,
                 apply_illum=True, apply_ref_illum=True)
+            if os.environ.get('BLOCK_AMEND_COMMIT_FAULT') == 'during_val' and i == 0:
+                raise RuntimeError('injected commit fault: during_val')
             m = metrics_rgb_float_clipped_v1(sr, hr)
             m['id'] = sid
             rows.append(m)
@@ -664,19 +676,15 @@ def term_means(term_sums, n_samples):
 
 
 def write_epoch_metrics(save_dir, record):
-    """Atomic epoch record. A second write of the same epoch is refused."""
+    """Write one epoch record. The same semantic JSON may be written again.
+
+    A different run, step, or metric payload at the same path is refused.
+    Training publishes this only after ``checkpoint_last.pt`` commits.
+    """
+    from block_amend_epoch import write_json_idempotent
     epoch = int(record['epoch'])
     path = os.path.join(save_dir, 'train_metrics_ep%05d.json' % epoch)
-    if os.path.isfile(path):
-        raise RuntimeError(
-            'train_metrics_ep%05d.json already exists; refusing to record '
-            'epoch %d a second time' % (epoch, epoch))
-    tmp = path + '.tmp'
-    with open(tmp, 'w') as handle:
-        json.dump(record, handle, indent=2)
-        handle.write('\n')
-    os.replace(tmp, path)
-    return path
+    return write_json_idempotent(path, record)
 
 
 def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
@@ -728,22 +736,25 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
         sched.step()
         lr_next = [float(g['lr']) for g in opt.param_groups]
         means = term_means(term_sums, n_samples)
+        from block_amend_epoch import (
+            EPOCH_COMMIT_PROTOCOL, json_safe, new_epoch_commit_id,
+            publish_committed_json, raise_commit_fault)
         record = {
+            'run_id': run_id,
             'epoch': int(epoch),
             'global_step': int(global_step),
             'num_batches': int(n_batches),
             'num_samples_used': int(n_samples),
-            'lr_used_this_epoch': lr_used,
-            'lr_next_epoch': lr_next,
+            'lr_used_this_epoch': [float(v) for v in lr_used],
+            'lr_next_epoch': [float(v) for v in lr_next],
             'model_variant': getattr(args, 'model_variant', None),
             'restoration_layout': getattr(args, 'restoration_layout', None),
             'loss_recipe': getattr(args, 'loss_recipe', None),
             'msgrad_w': float(getattr(args, 'msgrad_w', 0.0) or 0.0),
             'msgrad_recipe_source': getattr(args, 'msgrad_recipe_source', None),
-            'run_id': run_id,
-            'terms': means,
+            'terms': json_safe(means),
         }
-        write_epoch_metrics(args.save_dir, record)
+        # Console progress is not the commit. The JSON is written later.
         logger.info(
             'epoch %d mean_loss %.6f msgrad_weighted %s samples %d'
             % (epoch, means['total_loss'],
@@ -751,15 +762,15 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
                else '%.6f' % means['msgrad_weighted'],
                n_samples))
 
+        raise_commit_fault('before_val')
         did_val = (epoch % args.val_every == 0)
+        summary = None
         if did_val:
             summary = evaluate_loader(
                 model, val_loader, args, device,
                 save_dir=args.save_dir, tag='val_ep%05d' % epoch,
                 split_identity=split_identity)
-            with open(os.path.join(
-                    args.save_dir, 'val_metrics_ep%05d.json' % epoch), 'w') as f:
-                json.dump(summary, f, indent=2)
+            summary = json_safe(summary)
             logger.info(
                 'val epoch %d PSNR_rgb %.4f SSIM %.4f (%s)'
                 % (epoch, summary['psnr_rgb_mean'], summary['ssim_rgb_mean'],
@@ -769,8 +780,14 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
                 best_psnr = float(summary['psnr_rgb_mean'])
                 best_epoch = int(epoch)
 
-        # Build pack AFTER val/best update so last carries true historical best.
+        # RNG after val, before the pack is the commit. uuid4 does not draw
+        # from the training RNGs.
         rng_state = capture_rng_state(train_gen, val_gen)
+        commit_id = new_epoch_commit_id()
+        record['epoch_commit_id'] = commit_id
+        record['epoch_commit_protocol'] = EPOCH_COMMIT_PROTOCOL
+        if os.environ.get('BLOCK_AMEND_SAVE_EVERY_EPOCH') == '1':
+            args.save_every_epoch = True
         pack = build_checkpoint_pack(
             model=model, opt=opt, sched=sched,
             epoch=epoch, global_step=global_step,
@@ -781,18 +798,34 @@ def train_loop(args, logger, model, opt, sched, train_loader, val_loader,
             init_checkpoint=getattr(args, 'init_checkpoint', '') or '',
             run_id=run_id, rng_state=rng_state,
             metric_protocol=PROTOCOL_NAME,
+            epoch_commit_protocol=EPOCH_COMMIT_PROTOCOL,
+            epoch_commit_id=commit_id,
+            epoch_metrics=record,
+            validation_summary=summary,
         )
-
-        # Save best first (if improved this epoch), then last.
-        if did_val and best_epoch == epoch:
-            atomic_torch_save(pack, best_path)
-            logger.info('New best_val_psnr=%.4f best_epoch=%d' % (best_psnr, best_epoch))
+        raise_commit_fault('before_last')
+        # Last is the commit. Derivatives below must not start the next epoch
+        # if they fail: the weights needed to rebuild best are in this pack.
         atomic_torch_save(pack, last_path)
-        if getattr(args, 'save_every_epoch', False):
-            ep_path = os.path.join(
-                args.save_dir, 'checkpoint_epoch_%04d.pt' % epoch)
-            atomic_torch_save(pack, ep_path)
-            logger.info('Saved epoch snapshot %s' % ep_path)
+        try:
+            raise_commit_fault('before_best')
+            if did_val and best_epoch == epoch:
+                atomic_torch_save(pack, best_path)
+                logger.info('New best_val_psnr=%.4f best_epoch=%d'
+                            % (best_psnr, best_epoch))
+            if getattr(args, 'save_every_epoch', False):
+                raise_commit_fault('during_snapshot')
+                ep_path = os.path.join(
+                    args.save_dir, 'checkpoint_epoch_%04d.pt' % epoch)
+                atomic_torch_save(pack, ep_path)
+                logger.info('Saved epoch snapshot %s' % ep_path)
+            raise_commit_fault('before_json')
+            publish_committed_json(args.save_dir, pack)
+        except Exception:
+            logger.error(
+                'Epoch %d is committed in checkpoint_last.pt but a derived '
+                'write failed. Not starting the next epoch.' % epoch)
+            raise
 
 
 def main(argv=None):
@@ -897,6 +930,17 @@ def main(argv=None):
     logger = Logger(
         os.path.join(args.save_dir, args.log_file_name),
         getattr(args, 'logger_name', 'block_amend')).get_log()
+    if args.mode == 'resume':
+        from block_amend_epoch import reconcile_committed_epoch
+        from block_amend_optim import KNOWN_OPTIMIZER_PROFILES
+        chosen = str(getattr(cli, 'optimizer_order_profile', '') or '')
+        if chosen and chosen not in KNOWN_OPTIMIZER_PROFILES:
+            raise SystemExit(
+                'unknown optimizer_order_profile %r. Known profiles: %s'
+                % (chosen, ', '.join(KNOWN_OPTIMIZER_PROFILES)))
+        # Before the next training iterator. Last is the resume base.
+        reconcile_committed_epoch(
+            args.save_dir, raw, args.resume_checkpoint, logger)
     logger.info(
         'Model identity: model_variant=%s restoration_layout=%s '
         'restoration_block=%s blocks=%s heads=%s ffn_expansion=%s lowpass=%s%s '
@@ -1042,10 +1086,20 @@ def main(argv=None):
         opt, sched = build_optimizer(model, args)
         # Moments are matched to parameter identity before any step. The
         # pack stays on CPU; load moves each tensor onto its parameter.
+        from block_amend_epoch import sha256_file
         from block_amend_optim import restore_optimizer_state
-        profile = restore_optimizer_state(
-            model, opt, raw['optimizer_state_dict'], raw)
-        logger.info('Restored Adam state via %s' % profile)
+        basis = restore_optimizer_state(
+            model, opt, raw['optimizer_state_dict'], raw,
+            order_profile=getattr(args, 'optimizer_order_profile', '') or '',
+            order_evidence=getattr(args, 'optimizer_order_evidence', '') or '')
+        basis['source_path'] = os.path.abspath(args.resume_checkpoint)
+        basis['source_sha256'] = sha256_file(args.resume_checkpoint)
+        logger.info(
+            'Restored Adam state via %s profile=%s manifest_version=%s '
+            'reordered=%s. %s'
+            % (basis['method'], basis['profile'] or '-',
+               basis['manifest_version'], basis['reordered'],
+               basis['boundary']))
         sched.load_state_dict(raw['scheduler_state_dict'])
         # RNG last, after every construction that consumes randomness, and
         # before train_loop creates the next iterator.
@@ -1063,6 +1117,7 @@ def main(argv=None):
             'best_epoch': best_epoch,
             'explicit_overrides': applied,
             'split_identity': identity,
+            'optimizer_restore': basis,
         })
         logger.info(
             'Resumed schema=%s epoch=%d -> next=%d step=%d best=%.4f@%d overrides=%s'

@@ -510,7 +510,8 @@ def _with_split_ids(identity, train_items, val_items, source_identity):
     return out
 
 
-def derive_arm(source, arm: str, arm_dir: str, device, *, num_workers: int = 4):
+def derive_arm(source, arm: str, arm_dir: str, device, *, num_workers: int = 4,
+               order_profile: str = '', order_evidence: str = ''):
     """Build one arm from the source pack. Does not train."""
     if os.path.isdir(arm_dir) and os.listdir(arm_dir):
         raise FileExistsError(
@@ -534,8 +535,11 @@ def derive_arm(source, arm: str, arm_dir: str, device, *, num_workers: int = 4):
     # Moments before the lr edit, so the test can see they survive.
     opt, _unused_step = build_optimizer(model, args)
     from block_amend_optim import restore_optimizer_state
-    restore_optimizer_state(
-        model, opt, source['pack']['optimizer_state_dict'], source['pack'])
+    basis = restore_optimizer_state(
+        model, opt, source['pack']['optimizer_state_dict'], source['pack'],
+        order_profile=order_profile, order_evidence=order_evidence)
+    print('derive Adam restore method=%s profile=%s reordered=%s' % (
+        basis['method'], basis['profile'] or '-', basis['reordered']), flush=True)
     moments_before = _moment_list(opt.state_dict())
     sched = ConstantLRSchedule(opt, ADAPT_LR)
     moments_after = _moment_list(opt.state_dict())
@@ -964,7 +968,8 @@ def _append_jsonl(path, row):
         handle.write(json.dumps(row) + '\n')
 
 
-def _open_for_train(arm_dir, arm, device, which: str):
+def _open_for_train(arm_dir, arm, device, which: str, *,
+                    order_profile: str = '', order_evidence: str = ''):
     path = os.path.join(arm_dir, which)
     if not os.path.isfile(path):
         raise FileNotFoundError(path)
@@ -987,8 +992,12 @@ def _open_for_train(arm_dir, arm, device, which: str):
     load_strict_state(model, path, device=device, mode='resume', preloaded=pack)
     opt, _unused = build_optimizer(model, args)
     from block_amend_optim import restore_optimizer_state
-    restore_optimizer_state(
-        model, opt, pack['optimizer_state_dict'], pack)
+    basis = restore_optimizer_state(
+        model, opt, pack['optimizer_state_dict'], pack,
+        order_profile=order_profile, order_evidence=order_evidence)
+    print('resume Adam restore method=%s profile=%s reordered=%s. %s' % (
+        basis['method'], basis['profile'] or '-', basis['reordered'],
+        basis['boundary']), flush=True)
     sched = ConstantLRSchedule(opt, float(cfg['adapt_lr']))
     sched.load_state_dict(pack['scheduler_state_dict'])
     train_items, val_items, identity = _load_locked_split(args.split_dir, args)
@@ -1004,7 +1013,8 @@ def _open_for_train(arm_dir, arm, device, which: str):
     }
 
 
-def train_arm(arm_dir: str, device, *, monitor_dirs=None):
+def train_arm(arm_dir: str, device, *, monitor_dirs=None,
+              order_profile: str = '', order_evidence: str = ''):
     """Continue one arm from its own last, or from its start if no last exists.
 
     Does not read the other arm. A failed arm raises instead of borrowing weights.
@@ -1012,7 +1022,9 @@ def train_arm(arm_dir: str, device, *, monitor_dirs=None):
     arm = _arm_from_dir(arm_dir)
     last = os.path.join(arm_dir, 'checkpoint_last.pt')
     which = 'checkpoint_last.pt' if os.path.isfile(last) else 'checkpoint_start.pt'
-    state = _open_for_train(arm_dir, arm, device, which)
+    state = _open_for_train(
+        arm_dir, arm, device, which,
+        order_profile=order_profile, order_evidence=order_evidence)
     pack = state['pack']
     args = state['args']
     model = state['model']
@@ -1390,7 +1402,8 @@ def smoke_real(source, *, cpu: bool = False):
 
 
 def execute_pair(run_dir: str, source_path: str = REAL_SOURCE, split_dir: str = REAL_SPLIT,
-                 *, num_workers: int = 4, cpu: bool = False):
+                 *, num_workers: int = 4, cpu: bool = False,
+                 order_profile: str = '', order_evidence: str = ''):
     """Derive both arms from the source, then train C0 and then C1.
 
     C1 is loaded from its own start after C0 finishes. There is no fallback
@@ -1418,7 +1431,8 @@ def execute_pair(run_dir: str, source_path: str = REAL_SOURCE, split_dir: str = 
     for arm in (ARM_C0, ARM_C1):
         arm_dir = os.path.join(run_dir, ARM_DIRNAME[arm])
         starts[arm] = derive_arm(
-            source, arm, arm_dir, device, num_workers=num_workers)
+            source, arm, arm_dir, device, num_workers=num_workers,
+            order_profile=order_profile, order_evidence=order_evidence)
     report = fairness_report(starts[ARM_C0], starts[ARM_C1])
     os.makedirs(os.path.join(run_dir, 'preflight'), exist_ok=True)
     with open(os.path.join(run_dir, 'preflight', 'fairness.json'), 'w') as handle:
@@ -1429,20 +1443,26 @@ def execute_pair(run_dir: str, source_path: str = REAL_SOURCE, split_dir: str = 
     source.pop('pack', None)
     if device.type == 'cuda':
         torch.cuda.empty_cache()
-    _shared_adapt0(run_dir, device)
+    _shared_adapt0(
+        run_dir, device, order_profile=order_profile, order_evidence=order_evidence)
     # Fixed order. An exception from C0 does not start C1 from C0's weights.
-    train_pair_in_order(run_dir, device)
+    train_pair_in_order(
+        run_dir, device, order_profile=order_profile, order_evidence=order_evidence)
     return summarize(run_dir)
 
 
-def train_pair_in_order(run_dir: str, device):
+def train_pair_in_order(run_dir: str, device, *,
+                        order_profile: str = '', order_evidence: str = ''):
     """C0 then C1. No score check and no cross-arm weight fallback."""
     print('order C0_control then C1_msgrad', flush=True)
-    train_arm(os.path.join(run_dir, ARM_DIRNAME[ARM_C0]), device)
-    train_arm(os.path.join(run_dir, ARM_DIRNAME[ARM_C1]), device)
+    train_arm(os.path.join(run_dir, ARM_DIRNAME[ARM_C0]), device,
+              order_profile=order_profile, order_evidence=order_evidence)
+    train_arm(os.path.join(run_dir, ARM_DIRNAME[ARM_C1]), device,
+              order_profile=order_profile, order_evidence=order_evidence)
 
 
-def _shared_adapt0(run_dir: str, device):
+def _shared_adapt0(run_dir: str, device, *,
+                   order_profile: str = '', order_evidence: str = ''):
     """Evaluate the untouched start once and copy that score to both arms."""
     both = [os.path.join(run_dir, ARM_DIRNAME[arm]) for arm in (ARM_C0, ARM_C1)]
     existing = [
@@ -1454,7 +1474,9 @@ def _shared_adapt0(run_dir: str, device):
     if any(existing):
         raise RuntimeError(
             'adapt 0 metrics exist on only one arm; refusing to rebuild the shared reference')
-    state = _open_for_train(both[0], ARM_C0, device, 'checkpoint_start.pt')
+    state = _open_for_train(
+        both[0], ARM_C0, device, 'checkpoint_start.pt',
+        order_profile=order_profile, order_evidence=order_evidence)
     roi_plan = json.load(open(os.path.join(run_dir, 'protocol', 'roi_manifest.json')))
     probe = json.load(open(os.path.join(run_dir, 'protocol', 'probe_manifest.json')))
     summary = evaluate_arm(
@@ -1477,7 +1499,8 @@ def _shared_adapt0(run_dir: str, device):
         torch.cuda.empty_cache()
 
 
-def continue_pair(run_dir: str, *, cpu: bool = False):
+def continue_pair(run_dir: str, *, cpu: bool = False,
+                  order_profile: str = '', order_evidence: str = ''):
     """Train from checkpoints already derived in this run directory.
 
     Does not derive again and does not read the other arm's weights.
@@ -1493,19 +1516,23 @@ def continue_pair(run_dir: str, *, cpu: bool = False):
         if not os.path.isfile(start):
             raise FileNotFoundError('missing %s' % start)
     device = torch.device('cpu' if cpu or not torch.cuda.is_available() else 'cuda')
-    _shared_adapt0(run_dir, device)
-    train_pair_in_order(run_dir, device)
+    _shared_adapt0(
+        run_dir, device, order_profile=order_profile, order_evidence=order_evidence)
+    train_pair_in_order(
+        run_dir, device, order_profile=order_profile, order_evidence=order_evidence)
     return summarize(run_dir)
 
 
-def resume_arm(run_dir: str, arm: str, *, cpu: bool = False):
+def resume_arm(run_dir: str, arm: str, *, cpu: bool = False,
+               order_profile: str = '', order_evidence: str = ''):
     prefer_local_torch_home()
     arm_dir = os.path.join(run_dir, ARM_DIRNAME[arm])
     if not os.path.isfile(os.path.join(arm_dir, 'checkpoint_last.pt')) and not os.path.isfile(
             os.path.join(arm_dir, 'checkpoint_start.pt')):
         raise FileNotFoundError('nothing to resume in %s' % arm_dir)
     device = torch.device('cpu' if cpu or not torch.cuda.is_available() else 'cuda')
-    return train_arm(arm_dir, device)
+    return train_arm(
+        arm_dir, device, order_profile=order_profile, order_evidence=order_evidence)
 
 
 def _load_json(path):
