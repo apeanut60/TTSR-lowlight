@@ -40,6 +40,7 @@ from dataset.block_amend_lolv2 import (
 )
 from model.TTSREnhance import TTSREnhance
 from model.restoration_config import (
+    FGRG_VARIANTS, MODEL_VARIANT_FGRG_LATECOND,
     RESTORATION_DEFAULTS, apply_deprecated_aliases, reject_explicit_unbuildable,
     reject_legacy_igab_state, require_model_variant, resolve_restoration_aliases,
 )
@@ -153,7 +154,7 @@ def build_parser():
     p.add_argument('--save_dir', type=str, required=True)
     p.add_argument('--run_name', type=str, default='')
     p.add_argument('--init_scope', type=str, default='fresh',
-                   choices=['fresh', 'lte_only', 'inference'])
+                   choices=['fresh', 'lte_only', 'inference', 'weights_only'])
     p.add_argument('--init_checkpoint', type=str, default='')
     p.add_argument('--resume_checkpoint', type=str, default='')
     p.add_argument(
@@ -197,8 +198,9 @@ def build_parser():
                    help='Not supported for epoch-aware aug; will error if set')
     # Model identity. None = baseline default (see RESTORATION_DEFAULTS).
     p.add_argument('--model_variant', type=str, default=None,
-                   help='csfi_lfca_v1, csfi_lfca_mgain_topk_v2, or '
-                        'csfi_fgrg_mgain_topk_v3 (six FGRG groups)')
+                   help='csfi_lfca_v1, csfi_lfca_mgain_topk_v2, '
+                        'csfi_fgrg_mgain_topk_v3, or '
+                        'csfi_fgrg_mgain_topk_v3_latecond')
     p.add_argument('--restoration_layout', type=str, default=None)
     p.add_argument('--fgrg_lfca_depth', type=int, default=None)
     p.add_argument('--fgrg_split', type=str, default=None)
@@ -251,11 +253,16 @@ def make_args(cli) -> SimpleNamespace:
                 'fgrg_inner_block'):
         if d.get(key) is None:
             d.pop(key, None)
-    if d.get('model_variant') == 'csfi_fgrg_mgain_topk_v3':
+    if d.get('model_variant') in FGRG_VARIANTS:
+        if d.get('model_variant') == MODEL_VARIANT_FGRG_LATECOND:
+            default_version, default_recipe = (
+                'v3_latecond', 'fgrg_latecond_fresh_v1')
+        else:
+            default_version, default_recipe = ('v3', 'fgrg_fresh_v1')
         if d.get('experiment_version') in (None, ''):
-            d['experiment_version'] = 'v3'
+            d['experiment_version'] = default_version
         if d.get('training_recipe') in (None, ''):
-            d['training_recipe'] = 'fgrg_fresh_v1'
+            d['training_recipe'] = default_recipe
         weight = float(d.get('msgrad_w') or 0.0)
         signed = 'l1_msssim_signed_grad2scale_v1'
         if abs(weight) <= 1e-12:
@@ -301,7 +308,7 @@ def _refuse_generic_msgrad(args):
     """
     weight = float(getattr(args, 'msgrad_w', 0.0) or 0.0)
     variant = getattr(args, 'model_variant', None)
-    if variant == 'csfi_fgrg_mgain_topk_v3':
+    if variant in FGRG_VARIANTS:
         if abs(weight) <= 1e-12 or abs(weight - 0.1) <= 1e-12:
             return
         raise SystemExit(
@@ -944,12 +951,13 @@ def main(argv=None):
     logger.info(
         'Model identity: model_variant=%s restoration_layout=%s '
         'restoration_block=%s blocks=%s heads=%s ffn_expansion=%s lowpass=%s%s '
-        'loss_recipe=%s msgrad_w=%s'
+        'gain_conditioning=%s loss_recipe=%s msgrad_w=%s'
         % (args.model_variant,
            getattr(args, 'restoration_layout', 'legacy_rg_lfca_v1'),
            args.restoration_block, args.restoration_blocks,
            args.restoration_heads, args.restoration_ffn_expansion,
            args.lowpass_kernel, args.lowpass_kernel_size,
+           getattr(args, 'gain_conditioning', 'none'),
            getattr(args, 'loss_recipe', ''),
            getattr(args, 'msgrad_w', 0.0)))
 
@@ -1001,7 +1009,7 @@ def main(argv=None):
             logger.info('Train triplets ok=%d missing_ref=%d' % (len(ok), len(missing)))
         # FGRG preflight checks the train split only. Official Test is not
         # part of this training entry.
-        if args.model_variant != 'csfi_fgrg_mgain_topk_v3' and not explicit_split:
+        if args.model_variant not in FGRG_VARIANTS and not explicit_split:
             test_ok, test_miss = collect_triplets(
                 args.dataset_dir, 'Test', subset='real',
                 ref_subdir=args.test_ref_subdir, require_all=False)
@@ -1126,6 +1134,15 @@ def main(argv=None):
     else:
         if args.init_scope == 'lte_only' and not args.init_checkpoint:
             raise SystemExit('lte_only requires --init_checkpoint')
+        if args.init_scope == 'weights_only':
+            if args.model_variant != MODEL_VARIANT_FGRG_LATECOND:
+                raise SystemExit(
+                    'weights_only init is only for %s' % (
+                        MODEL_VARIANT_FGRG_LATECOND,))
+            if not args.init_checkpoint:
+                raise SystemExit(
+                    'weights_only requires --init_checkpoint. '
+                    'The source pack is not chosen automatically.')
         if args.init_scope == 'fresh' and args.init_checkpoint:
             raise SystemExit(
                 'fresh init must not set --init_checkpoint (got %s)'

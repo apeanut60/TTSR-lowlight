@@ -251,6 +251,10 @@ def _profiles_for(variant: str):
     variant = str(variant or '')
     if variant == 'csfi_fgrg_mgain_topk_v3':
         return (PROFILE_FGRG_774701E,)
+    if variant == 'csfi_fgrg_mgain_topk_v3_latecond':
+        # The new affine tensors sit inside fgrg31/32/33. The historical
+        # FGRG profile does not name them. Same-run resume uses the manifest.
+        return ()
     if variant in ('csfi_lfca_v1', 'csfi_lfca_mgain_topk_v2'):
         return (PROFILE_LEGACY_B122247, PROFILE_LEGACY_774701E)
     return ()

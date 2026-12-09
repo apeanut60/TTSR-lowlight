@@ -20,13 +20,15 @@ from typing import Any, Dict, Optional, Set
 import torch
 
 from model.restoration_config import (
-    BUILDABLE_VARIANTS, FGRG_EXTRA_KEYS, MODEL_VARIANT_FGRG,
+    BUILDABLE_VARIANTS, FGRG_EXTRA_KEYS, FGRG_VARIANTS, LATECOND_POLICY_KEYS,
+    MODEL_VARIANT_FGRG_LATECOND,
     RESTORATION_CONFIG_KEYS, apply_absent_grid_policy,
     refuse_incomplete_fgrg, require_model_variant, restoration_config_from_args,
 )
 
 # v4: safe RNG encoding (no NumPy objects in the pack). Buildable models are
-# csfi_lfca_v1, csfi_lfca_mgain_topk_v2, and csfi_fgrg_mgain_topk_v3.
+# csfi_lfca_v1, csfi_lfca_mgain_topk_v2, csfi_fgrg_mgain_topk_v3, and
+# csfi_fgrg_mgain_topk_v3_latecond.
 # The variant and restoration_layout live in the config, not in a schema bump.
 # v3: same encoding gap, NumPy RNG objects. v2: IGAB variant.
 CHECKPOINT_SCHEMA_VERSION = 4
@@ -513,7 +515,7 @@ def build_checkpoint_pack(
         raise RuntimeError(
             'args.model_variant=%r but this code builds %s'
             % (config['model_variant'], ' or '.join(BUILDABLE_VARIANTS)))
-    if config['model_variant'] == MODEL_VARIANT_FGRG:
+    if config['model_variant'] in FGRG_VARIANTS:
         missing_layout = [
             k for k in ('restoration_layout',) + FGRG_EXTRA_KEYS
             if not config.get(k)]
@@ -521,6 +523,13 @@ def build_checkpoint_pack(
             raise RuntimeError(
                 'Refusing to write an FGRG checkpoint without %s'
                 % missing_layout)
+    if config['model_variant'] == MODEL_VARIANT_FGRG_LATECOND:
+        missing_policy = [
+            k for k in LATECOND_POLICY_KEYS if not config.get(k)]
+        if missing_policy:
+            raise RuntimeError(
+                'Refusing to write a late-level checkpoint without %s'
+                % missing_policy)
     from block_amend_optim import optimizer_param_manifest
     manifest = optimizer_param_manifest(model, opt)
     pack = {
@@ -625,9 +634,10 @@ def apply_absent_v3_loss(merged: Dict, ckpt_config: Dict) -> None:
 def refuse_generic_resume_of_v3(raw: Dict) -> None:
     """v3 constant-lr adaptations resume only through the v3 pair entry.
 
-    ``csfi_fgrg_mgain_topk_v3`` records experiment_version=v3 for the new
-    graph. That pack resumes through ``block_amend_main`` when its scheduler
-    is the ordinary StepLR. It is not a loss-only C0/C1 arm.
+    ``csfi_fgrg_mgain_topk_v3`` and the late-level candidate record an
+    experiment version for the new graph. Those packs resume through
+    ``block_amend_main`` when the scheduler is the ordinary StepLR. They are
+    not a loss-only C0/C1 arm.
     """
     if not isinstance(raw, dict):
         return
@@ -635,7 +645,7 @@ def refuse_generic_resume_of_v3(raw: Dict) -> None:
     version = cfg.get('experiment_version') or raw.get('experiment_version')
     kind = cfg.get('scheduler_kind') or raw.get('scheduler_kind')
     variant = cfg.get('model_variant') or raw.get('model_variant')
-    if variant == 'csfi_fgrg_mgain_topk_v3' and kind != 'constant_lr_v1':
+    if variant in FGRG_VARIANTS and kind != 'constant_lr_v1':
         return
     if version == 'v3' or kind == 'constant_lr_v1':
         raise RuntimeError(

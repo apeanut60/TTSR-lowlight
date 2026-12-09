@@ -5,6 +5,9 @@ Modes
 - ``fresh``: keep code init (soft inject / zero Estimator readout / ImageNet LTE).
 - ``lte_only``: load only ``LTE.*`` from a checkpoint; refuse MainNet/RefCorrection.
 - ``resume`` / ``inference``: strict full-architecture load (no shape-filtered partial).
+- ``weights_only``: build the late-level FGRG candidate, then copy compatible
+  FGRG weights. New affine parameters stay zero when the source is the
+  unconditioned FGRG. Adam, the scheduler, and RNG are not imported.
 """
 from __future__ import annotations
 
@@ -15,7 +18,18 @@ import torch
 import torch.nn as nn
 
 from block_amend_ckpt import load_local_checkpoint
-from model.restoration_config import reject_legacy_igab_state
+from model.restoration_config import (
+    MODEL_VARIANT_FGRG, MODEL_VARIANT_FGRG_LATECOND, reject_legacy_igab_state,
+    require_model_variant,
+)
+
+# The only tensors a plain FGRG pack may omit when initializing the
+# late-level candidate. They stay at the zero init.
+LATE_AFFINE_KEYS = tuple(
+    'MainNet.%s.gain_affine.%s' % (name, kind)
+    for name in ('fgrg31', 'fgrg32', 'fgrg33')
+    for kind in ('weight', 'bias')
+)
 
 
 SUPPORTED_CONTAINERS = ('state_dict', 'model', 'model_state_dict', 'net')
@@ -240,6 +254,116 @@ def load_strict_state(model: nn.Module, checkpoint_path: str, device='cpu',
     return n
 
 
+def _extract_state(raw, checkpoint_path):
+    if isinstance(raw, dict) and isinstance(raw.get('model_state_dict'), dict):
+        state = raw['model_state_dict']
+    else:
+        state = unwrap_checkpoint(raw, checkpoint_path)
+    if any(str(k).startswith('module.') for k in state):
+        state = {
+            (k[len('module.'):] if str(k).startswith('module.') else k): v
+            for k, v in state.items()
+        }
+    return state
+
+
+def _module_param(model, key):
+    cur = model
+    for part in str(key).split('.'):
+        cur = cur[int(part)] if part.isdigit() else getattr(cur, part)
+    return cur
+
+
+def load_fgrg_weights_only(model: nn.Module, checkpoint_path: str, device='cpu',
+                           logger=None, preloaded=None) -> int:
+    """Copy restoration weights into the late-level candidate.
+
+    This is a new run. The source Adam, scheduler, and RNG stay in the file.
+    The source must be ``csfi_fgrg_mgain_topk_v3`` or the same late-level
+    variant. From the plain FGRG pack, the only allowed missing tensors are
+    the three new affine weight/bias pairs, which remain zero.
+    """
+    if preloaded is not None:
+        raw = preloaded
+    else:
+        if not checkpoint_path or not os.path.isfile(checkpoint_path):
+            raise FileNotFoundError('Checkpoint not found: %r' % checkpoint_path)
+        raw = load_local_checkpoint(checkpoint_path, logger=logger)
+    source = require_model_variant(raw, checkpoint_path or '<checkpoint>')
+    if source not in (MODEL_VARIANT_FGRG, MODEL_VARIANT_FGRG_LATECOND):
+        raise RuntimeError(
+            'weights-only init accepts %s or %s, not %s. '
+            'The source is not chosen automatically.'
+            % (MODEL_VARIANT_FGRG, MODEL_VARIANT_FGRG_LATECOND, source))
+    wrap = model.module if hasattr(model, 'module') else model
+    target = getattr(wrap, 'model_variant', None)
+    if target != MODEL_VARIANT_FGRG_LATECOND:
+        raise RuntimeError(
+            'weights-only init is for %s. This model is %s. '
+            'It does not continue the source training run.'
+            % (MODEL_VARIANT_FGRG_LATECOND, target))
+    src_cfg = raw.get('config') if isinstance(raw.get('config'), dict) else {}
+    if hasattr(wrap, 'args'):
+        for key in ('n_feats', 'num_res_blocks'):
+            recorded = src_cfg.get(key, None)
+            if recorded in (None, ''):
+                continue
+            current = getattr(wrap.args, key)
+            if str(recorded) != str(current):
+                raise RuntimeError(
+                    'weights-only source %s=%s does not match this run %s=%s'
+                    % (key, recorded, key, current))
+    state = _extract_state(raw, checkpoint_path or '<checkpoint>')
+    if type(getattr(wrap, 'MainNet', None)).__name__ == 'CSFIUNet':
+        reject_legacy_igab_state(state.keys(), checkpoint_path or '')
+    model_state = model.state_dict()
+    filtered = {}
+    for key, value in state.items():
+        if '_copy' not in key or key in model_state:
+            filtered[key] = value
+    try:
+        incompatible = model.load_state_dict(filtered, strict=False)
+    except Exception as exc:
+        raise RuntimeError(
+            'weights-only load failed for %s: %s' % (checkpoint_path, exc))
+    missing = [k for k in incompatible.missing_keys if '_copy' not in k]
+    unexpected = [k for k in incompatible.unexpected_keys if '_copy' not in k]
+    allowed = set(LATE_AFFINE_KEYS) if source == MODEL_VARIANT_FGRG else set()
+    extra_missing = [k for k in missing if k not in allowed]
+    if extra_missing or unexpected:
+        raise RuntimeError(
+            'weights-only load rejected for %s: missing=%s unexpected=%s. '
+            'Only the three new gain_affine tensors may be absent, and only '
+            'when the source is %s.'
+            % (checkpoint_path, extra_missing[:8], unexpected[:8],
+               MODEL_VARIANT_FGRG))
+    if source == MODEL_VARIANT_FGRG:
+        absent = [k for k in LATE_AFFINE_KEYS if k not in filtered]
+        if set(absent) != set(LATE_AFFINE_KEYS):
+            raise RuntimeError(
+                'plain FGRG source is missing a shared tensor or already '
+                'contains late-level affine keys: absent_affine=%s'
+                % absent)
+        with torch.no_grad():
+            for key in LATE_AFFINE_KEYS:
+                param = _module_param(model, key)
+                if float(param.detach().abs().sum()) != 0.0:
+                    raise RuntimeError(
+                        'new %s was not left at zero after weights-only init'
+                        % key)
+    n = len([k for k in filtered if k in model_state])
+    ignored_adam = isinstance(raw, dict) and 'optimizer_state_dict' in raw
+    msg = ('[Init] mode=weights_only path=%s source_variant=%s '
+           'loaded_tensors=%d strict_shared=True new_adam=True '
+           'source_optimizer_ignored=%s'
+           % (checkpoint_path, source, n, ignored_adam))
+    if logger is not None:
+        logger.info(msg)
+    else:
+        print(msg)
+    return n
+
+
 def apply_init_mode(model: nn.Module, args, device='cpu', logger=None) -> str:
     """Apply init according to ``args.init_scope``.
 
@@ -275,5 +399,13 @@ def apply_init_mode(model: nn.Module, args, device='cpu', logger=None) -> str:
         log_param_groups(model, logger)
         return scope
 
+    if scope == 'weights_only':
+        if not path:
+            raise ValueError('--init_scope weights_only requires --init_checkpoint')
+        load_fgrg_weights_only(model, path, device=device, logger=logger)
+        log_param_groups(model, logger)
+        return 'weights_only'
+
     raise ValueError(
-        'Unknown init_scope %r (expected fresh|lte_only|inference)' % scope)
+        'Unknown init_scope %r (expected fresh|lte_only|inference|weights_only)'
+        % scope)

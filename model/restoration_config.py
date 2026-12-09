@@ -8,6 +8,10 @@ Buildable variants, selected by ``model_variant`` (no plugin registry):
   Frequency-Guided Residual Groups (``restoration_layout=
   fgrg_interleaved_v1``). This is a different graph from the v3
   loss-only runs, which stay ``csfi_lfca_mgain_topk_v2``.
+  ``gain_conditioning=none``: Zf is not fed into the groups.
+- ``csfi_fgrg_mgain_topk_v3_latecond``: that same FGRG graph, plus a
+  zero-initialized 1x1 affine on fgrg31/32/33 only. The condition is the
+  gain head's pre-readout Zf. This is a candidate, not a confirmed fix.
 
 The IGAB variant (``csfi_igab_v0``, commit 5777e63 and earlier) is refused.
 Top-k and temperature add no parameters, so a pack's behavior is the saved
@@ -21,9 +25,20 @@ from typing import Any, Dict, Iterable, Optional, Set, Tuple
 MODEL_VARIANT = 'csfi_lfca_v1'
 MODEL_VARIANT_V2 = 'csfi_lfca_mgain_topk_v2'
 MODEL_VARIANT_FGRG = 'csfi_fgrg_mgain_topk_v3'
+MODEL_VARIANT_FGRG_LATECOND = 'csfi_fgrg_mgain_topk_v3_latecond'
 LAYOUT_LEGACY = 'legacy_rg_lfca_v1'
 LAYOUT_FGRG = 'fgrg_interleaved_v1'
-BUILDABLE_VARIANTS = (MODEL_VARIANT, MODEL_VARIANT_V2, MODEL_VARIANT_FGRG)
+GAIN_COND_NONE = 'none'
+GAIN_COND_LAST = 'last_level_affine_v1'
+GAIN_CONTEXT_SOURCE_ZF = 'zf'
+GAIN_CONTEXT_GROUPS_LAST = 'fgrg31,fgrg32,fgrg33'
+GAIN_AFFINE_FORM = 'conv1x1_affine_v1'
+GAIN_AFFINE_INIT_ZEROS = 'zeros'
+BUILDABLE_VARIANTS = (
+    MODEL_VARIANT, MODEL_VARIANT_V2, MODEL_VARIANT_FGRG,
+    MODEL_VARIANT_FGRG_LATECOND,
+)
+FGRG_VARIANTS = (MODEL_VARIANT_FGRG, MODEL_VARIANT_FGRG_LATECOND)
 LEGACY_IGAB_VARIANT = 'csfi_igab_v0'
 LEGACY_IGAB_COMMIT = '5777e63'
 
@@ -103,7 +118,34 @@ FGRG_DEFAULTS = dict(
     lowpass_kernel='binomial',
     lowpass_kernel_size=5,
     **_V2_BEHAVIOR,
+    gain_conditioning=GAIN_COND_NONE,
+    gain_context_source=GAIN_COND_NONE,
+    gain_context_groups=GAIN_COND_NONE,
+    gain_affine_form=GAIN_COND_NONE,
+    gain_affine_init=GAIN_COND_NONE,
 )
+# Same trunk as FGRG. The only graph change is the fixed last-level policy.
+# These fields are not independent CLI switches.
+_LATECOND_POLICY = dict(
+    gain_conditioning=GAIN_COND_LAST,
+    gain_context_source=GAIN_CONTEXT_SOURCE_ZF,
+    gain_context_groups=GAIN_CONTEXT_GROUPS_LAST,
+    gain_affine_form=GAIN_AFFINE_FORM,
+    gain_affine_init=GAIN_AFFINE_INIT_ZEROS,
+)
+_UNCOND_POLICY = dict(
+    gain_conditioning=GAIN_COND_NONE,
+    gain_context_source=GAIN_COND_NONE,
+    gain_context_groups=GAIN_COND_NONE,
+    gain_affine_form=GAIN_COND_NONE,
+    gain_affine_init=GAIN_COND_NONE,
+)
+LATECOND_DEFAULTS = dict(FGRG_DEFAULTS)
+LATECOND_DEFAULTS.update(
+    model_variant=MODEL_VARIANT_FGRG_LATECOND,
+    **_LATECOND_POLICY,
+)
+LATECOND_POLICY_KEYS = tuple(_LATECOND_POLICY)
 FGRG_EXTRA_KEYS = (
     'restoration_layout', 'fgrg_inner_block', 'fgrg_lfca_depth', 'fgrg_split',
 )
@@ -221,10 +263,41 @@ def _check_shared_locked(out, variant, block_type):
         raise ValueError('restoration_heads must be >= 1')
 
 
+def _check_fgrg_graph(out, variant):
+    _check_shared_locked(out, variant, 'fgrg')
+    if out['restoration_layout'] != LAYOUT_FGRG:
+        raise ValueError(
+            '%s requires restoration_layout=%r, got %r. '
+            'A missing layout is not filled from the current default.'
+            % (variant, LAYOUT_FGRG, out['restoration_layout']))
+    for key, expect in (
+            ('fgrg_inner_block', 'lfca'),
+            ('fgrg_lfca_depth', 1),
+            ('fgrg_split', 'balanced')):
+        if out[key] != expect:
+            raise ValueError(
+                '%s fixes %s=%r, got %r' % (variant, key, expect, out[key]))
+    # "1,1" is the old two-site token. It does not set the LFCA count.
+    if out['restoration_blocks'] != '1,1':
+        raise ValueError(
+            '%s does not use restoration_blocks to set LFCA depth '
+            '(each group is depth 1). Got restoration_blocks=%r.'
+            % (variant, out['restoration_blocks']))
+
+
+def _check_policy(out, variant, policy):
+    for key, expect in policy.items():
+        if out[key] != expect:
+            raise ValueError(
+                '%s fixes %s=%r, got %r' % (variant, key, expect, out[key]))
+
+
 def validate_restoration_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
     variant_raw = str(cfg.get('model_variant', '')).strip().lower()
     if variant_raw == MODEL_VARIANT_FGRG:
         required = tuple(FGRG_DEFAULTS)
+    elif variant_raw == MODEL_VARIANT_FGRG_LATECOND:
+        required = tuple(LATECOND_DEFAULTS)
     else:
         required = RESTORATION_CONFIG_KEYS
     missing = [k for k in required if k not in cfg or cfg[k] is None]
@@ -234,26 +307,11 @@ def validate_restoration_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
     variant = out['model_variant']
     if variant not in BUILDABLE_VARIANTS:
         _not_buildable(variant)
-    if variant == MODEL_VARIANT_FGRG:
-        _check_shared_locked(out, variant, 'fgrg')
-        if out['restoration_layout'] != LAYOUT_FGRG:
-            raise ValueError(
-                '%s requires restoration_layout=%r, got %r. '
-                'A missing layout is not filled from the current default.'
-                % (variant, LAYOUT_FGRG, out['restoration_layout']))
-        for key, expect in (
-                ('fgrg_inner_block', 'lfca'),
-                ('fgrg_lfca_depth', 1),
-                ('fgrg_split', 'balanced')):
-            if out[key] != expect:
-                raise ValueError(
-                    '%s fixes %s=%r, got %r' % (variant, key, expect, out[key]))
-        # "1,1" is the old two-site token. It does not set the LFCA count.
-        if out['restoration_blocks'] != '1,1':
-            raise ValueError(
-                '%s does not use restoration_blocks to set LFCA depth '
-                '(each group is depth 1). Got restoration_blocks=%r.'
-                % (variant, out['restoration_blocks']))
+    if variant in FGRG_VARIANTS:
+        _check_fgrg_graph(out, variant)
+        policy = (_LATECOND_POLICY if variant == MODEL_VARIANT_FGRG_LATECOND
+                  else _UNCOND_POLICY)
+        _check_policy(out, variant, policy)
     else:
         _check_shared_locked(out, variant, 'lfca')
         layout = cfg.get('restoration_layout', None)
@@ -300,7 +358,7 @@ def validate_restoration_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError(
                 'gain_grid_policy must be one of %s, got %r' % (
                     GRID_POLICIES, out['gain_grid_policy']))
-        if variant == MODEL_VARIANT_FGRG and out['gain_grid_policy'] != 'scaled_budget_v1':
+        if variant in FGRG_VARIANTS and out['gain_grid_policy'] != 'scaled_budget_v1':
             raise ValueError(
                 '%s fixes gain_grid_policy=%r, got %r' % (
                     variant, 'scaled_budget_v1', out['gain_grid_policy']))
@@ -308,18 +366,43 @@ def validate_restoration_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def refuse_incomplete_fgrg(ckpt_config: Dict) -> None:
-    """A new-architecture pack must name its layout. Do not guess it."""
+    """A six-group pack must name its layout. Do not guess it.
+
+    An older FGRG pack may omit ``gain_conditioning``. Absence means the
+    unconditioned graph. A late-level pack must record the fixed policy.
+    """
     if not isinstance(ckpt_config, dict):
         return
     variant = str(ckpt_config.get('model_variant', '')).strip().lower()
-    if variant != MODEL_VARIANT_FGRG:
+    if variant not in FGRG_VARIANTS:
         return
     for key in ('restoration_layout',) + FGRG_EXTRA_KEYS:
         if ckpt_config.get(key) in (None, ''):
             raise ValueError(
                 'Checkpoint model_variant=%s is missing %s. '
                 'The graph is not guessed from the current default.'
-                % (MODEL_VARIANT_FGRG, key))
+                % (variant, key))
+    recorded = ckpt_config.get('gain_conditioning', None)
+    if variant == MODEL_VARIANT_FGRG:
+        if recorded not in (None, '', GAIN_COND_NONE):
+            raise ValueError(
+                'Checkpoint model_variant=%s records gain_conditioning=%r. '
+                'That graph has no late-level affine. The conditioned '
+                'candidate is %s.'
+                % (variant, recorded, MODEL_VARIANT_FGRG_LATECOND))
+        return
+    for key in LATECOND_POLICY_KEYS:
+        if ckpt_config.get(key) in (None, ''):
+            raise ValueError(
+                'Checkpoint model_variant=%s is missing %s. '
+                'The late-level policy is not guessed.'
+                % (MODEL_VARIANT_FGRG_LATECOND, key))
+    for key, expect in _LATECOND_POLICY.items():
+        got = str(ckpt_config.get(key)).strip().lower()
+        if got != expect:
+            raise ValueError(
+                'Checkpoint model_variant=%s records %s=%r, not the fixed %r'
+                % (MODEL_VARIANT_FGRG_LATECOND, key, ckpt_config.get(key), expect))
 
 
 def apply_absent_grid_policy(merged: Dict, ckpt_config: Dict) -> None:
@@ -347,7 +430,9 @@ def restoration_config_from_args(args) -> Dict[str, Any]:
     if variant is None:
         variant = MODEL_VARIANT
     variant = str(variant).strip().lower()
-    if variant == MODEL_VARIANT_FGRG:
+    if variant == MODEL_VARIANT_FGRG_LATECOND:
+        defaults = LATECOND_DEFAULTS
+    elif variant == MODEL_VARIANT_FGRG:
         defaults = FGRG_DEFAULTS
     elif variant == MODEL_VARIANT_V2:
         defaults = V2_DEFAULTS
@@ -359,7 +444,7 @@ def restoration_config_from_args(args) -> Dict[str, Any]:
         cfg[key] = default if v is None else v
     cfg['model_variant'] = variant
     layout = get('restoration_layout')
-    if variant != MODEL_VARIANT_FGRG and layout not in (None, ''):
+    if variant not in FGRG_VARIANTS and layout not in (None, ''):
         if str(layout).strip().lower() != LAYOUT_LEGACY:
             raise ValueError(
                 '%s keeps restoration_layout=%r, got %r'

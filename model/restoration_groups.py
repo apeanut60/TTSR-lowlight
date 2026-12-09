@@ -35,7 +35,11 @@ class ResBlock(nn.Module):
 
 
 class FrequencyGuidedResidualGroup(nn.Module):
-    """pre RBs → one LFCA → post RBs → 3x3 tail → add the group input."""
+    """pre RBs → one LFCA → optional affine → post RBs → 3x3 tail → add input.
+
+    ``gain_context_channels`` is set only on the three groups after CSFI3.
+    The earlier groups do not register ``gain_affine``.
+    """
 
     def __init__(
         self,
@@ -45,6 +49,7 @@ class FrequencyGuidedResidualGroup(nn.Module):
         lfca_heads=1,
         lfca_ffn_expansion=4,
         lfca_depth=1,
+        gain_context_channels=None,
     ):
         super().__init__()
         channels = int(channels)
@@ -84,13 +89,70 @@ class FrequencyGuidedResidualGroup(nn.Module):
         self.post_rbs = nn.ModuleList([
             ResBlock(channels, res_scale) for _ in range(self.n_post)])
         self.tail = conv3x3(channels, channels)
+        # None means this group has no conditioning parameters at all.
+        self.gain_affine = None
+        self.gain_context_channels = None
+        if gain_context_channels is not None:
+            context_channels = int(gain_context_channels)
+            if context_channels < 1:
+                raise ValueError(
+                    'gain_context_channels must be >= 1, got %r'
+                    % (gain_context_channels,))
+            self.gain_context_channels = context_channels
+            self.gain_affine = nn.Conv2d(
+                context_channels, channels * 2, kernel_size=1, bias=True)
+            nn.init.zeros_(self.gain_affine.weight)
+            nn.init.zeros_(self.gain_affine.bias)
 
-    def forward(self, x):
+    def _affine(self, z, gain_context):
+        if gain_context is None:
+            raise RuntimeError(
+                'conditioned FGRG is missing gain_context. '
+                'The new connection is not skipped.')
+        if not torch.is_tensor(gain_context) or gain_context.dim() != 4:
+            raise RuntimeError(
+                'gain_context must be a 4D tensor, got %s'
+                % (type(gain_context).__name__,))
+        if int(gain_context.shape[0]) != int(z.shape[0]):
+            raise RuntimeError(
+                'gain_context batch %d != feature batch %d'
+                % (int(gain_context.shape[0]), int(z.shape[0])))
+        if int(gain_context.shape[1]) != int(self.gain_affine.in_channels):
+            raise RuntimeError(
+                'gain_context channels %d != expected %d'
+                % (int(gain_context.shape[1]),
+                   int(self.gain_affine.in_channels)))
+        if tuple(gain_context.shape[-2:]) != tuple(z.shape[-2:]):
+            raise RuntimeError(
+                'gain_context spatial %s != feature spatial %s'
+                % (tuple(gain_context.shape[-2:]), tuple(z.shape[-2:])))
+        if gain_context.device != z.device:
+            raise RuntimeError(
+                'gain_context device %s != feature device %s'
+                % (gain_context.device, z.device))
+        if gain_context.dtype != z.dtype:
+            raise RuntimeError(
+                'gain_context dtype %s != feature dtype %s'
+                % (gain_context.dtype, z.dtype))
+        gamma, beta = self.gain_affine(gain_context).chunk(2, dim=1)
+        if gamma.shape != z.shape or beta.shape != z.shape:
+            raise RuntimeError(
+                'affine gamma/beta %s/%s != feature %s'
+                % (tuple(gamma.shape), tuple(beta.shape), tuple(z.shape)))
+        return (1.0 + gamma) * z + beta
+
+    def forward(self, x, gain_context=None):
+        if self.gain_affine is None:
+            if gain_context is not None:
+                raise RuntimeError(
+                    'this FGRG has no gain_affine and cannot take gain_context')
         identity = x
         z = x
         for block in self.pre_rbs:
             z = block(z)
         z = self.lfca(z)
+        if self.gain_affine is not None:
+            z = self._affine(z, gain_context)
         for block in self.post_rbs:
             z = block(z)
         return identity + self.tail(z)

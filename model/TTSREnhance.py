@@ -105,7 +105,8 @@ class TTSREnhance(nn.Module):
                 restoration_layout=rcfg.get(
                     'restoration_layout', 'legacy_rg_lfca_v1'),
                 fgrg_lfca_depth=rcfg.get('fgrg_lfca_depth', 1),
-                fgrg_split=rcfg.get('fgrg_split', 'balanced'))
+                fgrg_split=rcfg.get('fgrg_split', 'balanced'),
+                gain_conditioning=rcfg.get('gain_conditioning', 'none'))
             match_kwargs = dict(
                 matching_mode=rcfg['matching_mode'],
                 match_topk=rcfg['match_topk'],

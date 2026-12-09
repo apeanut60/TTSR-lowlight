@@ -28,7 +28,8 @@ from model.multiscale_gain import (
 )
 from model.MainNetEnhance import GlobalIllumHead, RefIllumTransfer
 from model.restoration_config import (
-    LAYOUT_FGRG, LAYOUT_LEGACY, MODEL_VARIANT, MODEL_VARIANT_FGRG,
+    GAIN_COND_LAST, GAIN_COND_NONE, LAYOUT_FGRG, LAYOUT_LEGACY,
+    MODEL_VARIANT, MODEL_VARIANT_FGRG, MODEL_VARIANT_FGRG_LATECOND,
     parse_restoration_blocks,
 )
 from model.restoration_groups import FrequencyGuidedResidualGroup
@@ -42,6 +43,19 @@ def conv3x3(in_ch, out_ch, stride=1, dilation=1):
     return nn.Conv2d(
         in_ch, out_ch, 3, stride=stride, padding=dilation, dilation=dilation,
         bias=True)
+
+
+def resize_gain_context(src, size):
+    """Resize pre-readout Zf onto one encoder map.
+
+    Same spatial size keeps the original tensor. A different size is one
+    bilinear resize from Zf, with ``align_corners=False``. Do not resize
+    a coarser context into a finer one.
+    """
+    size = (int(size[0]), int(size[1]))
+    if int(src.shape[-2]) == size[0] and int(src.shape[-1]) == size[1]:
+        return src
+    return F.interpolate(src, size=size, mode='bilinear', align_corners=False)
 
 
 def resize_like(x, target, mode='bilinear'):
@@ -204,6 +218,7 @@ class CSFIUNet(nn.Module):
         restoration_layout=LAYOUT_LEGACY,
         fgrg_lfca_depth=1,
         fgrg_split='balanced',
+        gain_conditioning=GAIN_COND_NONE,
     ):
         super().__init__()
         blocks = parse_num_res_blocks(num_res_blocks)
@@ -236,6 +251,15 @@ class CSFIUNet(nn.Module):
         self.restoration_ffn_expansion = restoration_ffn_expansion
         self.fgrg_lfca_depth = int(fgrg_lfca_depth)
         self.fgrg_split = str(fgrg_split).strip().lower()
+        self.gain_conditioning = str(
+            gain_conditioning or GAIN_COND_NONE).strip().lower()
+        if self.gain_conditioning not in (GAIN_COND_NONE, GAIN_COND_LAST):
+            raise ValueError(
+                'Unknown gain_conditioning %r' % (gain_conditioning,))
+        if layout != LAYOUT_FGRG and self.gain_conditioning != GAIN_COND_NONE:
+            raise ValueError(
+                'gain_conditioning=%s requires restoration_layout=%s'
+                % (self.gain_conditioning, LAYOUT_FGRG))
         self.num_res_blocks = blocks
         self.n_feats = n_feats
         self.res_scale = res_scale
@@ -308,7 +332,10 @@ class CSFIUNet(nn.Module):
                 raise ValueError(
                     '%s requires gain_estimator="multiscale_spatial_v1", got %r'
                     % (MODEL_VARIANT_FGRG, self.gain_estimator_name))
-            self.model_variant = MODEL_VARIANT_FGRG
+            if self.gain_conditioning == GAIN_COND_LAST:
+                self.model_variant = MODEL_VARIANT_FGRG_LATECOND
+            else:
+                self.model_variant = MODEL_VARIANT_FGRG
             self.spatial_gain = self._make_spatial_gain(**gain_kwargs)
             return
         if self.gain_estimator_name == 'local_affine':
@@ -369,12 +396,12 @@ class CSFIUNet(nn.Module):
         self._soft_init_inject_heads()
         self._build_fgrg_groups(
             blocks, n_feats, res_scale, restoration_heads,
-            restoration_ffn_expansion)
+            restoration_ffn_expansion, gain_kwargs)
         self._register_gain(gain_kwargs)
 
     def _build_fgrg_groups(
             self, blocks, n_feats, res_scale, restoration_heads,
-            restoration_ffn_expansion):
+            restoration_ffn_expansion, gain_kwargs):
         if self.fgrg_lfca_depth != 1:
             raise ValueError(
                 'fgrg_lfca_depth is fixed at 1, got %r' % (
@@ -396,12 +423,22 @@ class CSFIUNet(nn.Module):
             ('fgrg32', blocks[3]),
             ('fgrg33', blocks[3]),
         )
+        context_channels = None
+        if self.gain_conditioning == GAIN_COND_LAST:
+            raw_channels = gain_kwargs['gain_channels']
+            if isinstance(raw_channels, str):
+                context_channels = int(str(raw_channels).split(',')[0])
+            else:
+                context_channels = int(raw_channels[0])
+        late = ('fgrg31', 'fgrg32', 'fgrg33')
         for name, depth in specs:
             setattr(self, name, FrequencyGuidedResidualGroup(
                 n_feats, depth, res_scale=res_scale,
                 lfca_heads=restoration_heads,
                 lfca_ffn_expansion=restoration_ffn_expansion,
-                lfca_depth=self.fgrg_lfca_depth))
+                lfca_depth=self.fgrg_lfca_depth,
+                gain_context_channels=(
+                    context_channels if name in late else None)))
 
     @staticmethod
     def safe_pad(x, target_hw):
@@ -475,11 +512,13 @@ class CSFIUNet(nn.Module):
                 lfca_depth=group.lfca_depth,
                 heads=group.lfca_heads,
                 ffn_expansion=group.lfca_ffn_expansion,
+                gain_affine=group.gain_affine is not None,
             ))
         return dict(
             model_variant=self.model_variant,
             restoration_layout=self.restoration_layout,
             restoration_block=self.restoration_block,
+            gain_conditioning=self.gain_conditioning,
             fgrg_split=self.fgrg_split,
             groups=groups,
             lfca_count=6,
@@ -497,7 +536,8 @@ class CSFIUNet(nn.Module):
 
         Training calls this on the crop. Tiled inference calls it once on
         the padded full image and then ``crop_stem``. Those two gain contexts
-        are not the same exposure field.
+        are not the same exposure field. Last-level conditioning uses the
+        same call: it does not remove that train/tile difference.
         """
         orig_hw = x.shape[-2:]
         th = int(math.ceil(orig_hw[0] / 4.0) * 4)
@@ -505,8 +545,9 @@ class CSFIUNet(nn.Module):
         low = self.safe_pad(x, (th, tw))
         low01 = (low + 1.) * 0.5
         self.gain_forward_calls += 1
+        zf = None
         if self.spatial_gain is not None:
-            _, log_gain = self.spatial_gain(low01)
+            zf, log_gain = self.spatial_gain(low01)
         else:
             _, log_gain = self.illumination_estimator(low01)
         if self.collect_gain_diag:
@@ -521,11 +562,20 @@ class CSFIUNet(nn.Module):
         e0 = self.SFE(low)
         e1 = self.down1(e0)
         e2 = self.down2(e1)
-        return dict(
+        stem = dict(
             low=low, low01=low01, base=base, orig_hw=orig_hw,
             e0=e0, e1=e1, e2=e2,
             log_gain=log_gain,
         )
+        if self.gain_conditioning == GAIN_COND_LAST:
+            if zf is None:
+                raise RuntimeError(
+                    'last-level conditioning requires spatial_gain Zf')
+            # One resize from Zf onto each encoder map. Not a cascade.
+            stem['gain_context31'] = resize_gain_context(zf, e2.shape[-2:])
+            stem['gain_context32'] = resize_gain_context(zf, e1.shape[-2:])
+            stem['gain_context33'] = resize_gain_context(zf, e0.shape[-2:])
+        return stem
 
     def _maybe_counterfactual_gate(
             self, S, feat, gate_mode=None, gate_shift=None,
@@ -616,6 +666,7 @@ class CSFIUNet(nn.Module):
 
         ``y0/y1/x0/x1`` are in full-resolution (H) coordinates on the padded
         low. Encoder features at H/2 and H/4 are cropped with integer halving.
+        Last-level context maps, when the stem has them, use that same grid.
         """
         def c(t, sy, ey, sx, ex):
             return t[..., sy:ey, sx:ex]
@@ -623,7 +674,7 @@ class CSFIUNet(nn.Module):
         e0 = c(stem['e0'], y0, y1, x0, x1)
         e1 = c(stem['e1'], y0 // 2, y1 // 2, x0 // 2, x1 // 2)
         e2 = c(stem['e2'], y0 // 4, y1 // 4, x0 // 4, x1 // 4)
-        return dict(
+        cropped = dict(
             low=c(stem['low'], y0, y1, x0, x1),
             low01=c(stem['low01'], y0, y1, x0, x1),
             base=c(stem['base'], y0, y1, x0, x1),
@@ -631,6 +682,18 @@ class CSFIUNet(nn.Module):
             e0=e0, e1=e1, e2=e2,
             log_gain=c(stem['log_gain'], y0, y1, x0, x1),
         )
+        # Same integer grid as the encoder maps. Do not resize a cropped Zf.
+        scales = (
+            ('gain_context31', 4),
+            ('gain_context32', 2),
+            ('gain_context33', 1),
+        )
+        for key, scale in scales:
+            if key not in stem:
+                continue
+            cropped[key] = c(
+                stem[key], y0 // scale, y1 // scale, x0 // scale, x1 // scale)
+        return cropped
 
     def forward(
         self,
@@ -727,9 +790,21 @@ class CSFIUNet(nn.Module):
             gate=gate_e0)
         x31, x32, x33 = self.ex123(x31, x32, x33)
         if self.restoration_layout == LAYOUT_FGRG:
-            x31 = self.fgrg31(x31)
-            x32 = self.fgrg32(x32)
-            x33 = self.fgrg33(x33)
+            if self.gain_conditioning == GAIN_COND_LAST:
+                missing = [
+                    key for key in (
+                        'gain_context31', 'gain_context32', 'gain_context33')
+                    if key not in stem]
+                if missing:
+                    raise RuntimeError(
+                        'last-level conditioning missing %s' % missing)
+                x31 = self.fgrg31(x31, stem['gain_context31'])
+                x32 = self.fgrg32(x32, stem['gain_context32'])
+                x33 = self.fgrg33(x33, stem['gain_context33'])
+            else:
+                x31 = self.fgrg31(x31)
+                x32 = self.fgrg32(x32)
+                x33 = self.fgrg33(x33)
         else:
             x31 = self._run_rbs(x31, self.RB31, self.conv31_tail)
             x32 = self._run_rbs(x32, self.RB32, self.conv32_tail)

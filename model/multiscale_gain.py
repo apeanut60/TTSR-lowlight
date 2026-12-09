@@ -248,8 +248,9 @@ class SpatialContextBlock(nn.Module):
 class MultiScaleSpatialGainEstimator(nn.Module):
     """``low01 [B,3,H,W] -> (Zf_quarter [B,C4,h4,w4], log_gain [B,3,H,W])``.
 
-    ``Zf_quarter`` is the fused 1/4-scale feature. Callers use ``log_gain``
-    only; a full-resolution illumination embedding is not built.
+    ``Zf_quarter`` is the fused 1/4-scale feature, before the 3-channel
+    readout. The light-up base uses ``log_gain``. A late-level model may
+    also keep ``Zf``; this module does not build another encoder.
 
     Defaults are the fixed v2 starting point, not a tuned optimum:
     channels 32/64, res-blocks 2/2/1, 4 heads, depth 1, FFN x2, 400 tokens.
@@ -356,5 +357,5 @@ class MultiScaleSpatialGainEstimator(nn.Module):
             'g4': tuple(int(x) for x in g4.shape),
             'log_gain': tuple(int(x) for x in log_gain.shape),
         }
-        # Zf is the fused quarter-resolution feature. Callers use log_gain.
+        # Zf is the fused quarter-resolution feature, before readout.
         return zf, log_gain
