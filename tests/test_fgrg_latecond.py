@@ -569,7 +569,8 @@ def test_script_and_main_path():
         env['ARGV_OUT'] = out
         for key in ('DATA', 'TRAIN_REF', 'TEST_REF', 'SPLIT_DIR',
                     'ALLOW_PARTIAL_COVERAGE', 'NUM_WORKERS', 'INIT_CHECKPOINT',
-                    'RESUME_CHECKPOINT', 'MODEL_PATH'):
+                    'RESUME_CHECKPOINT', 'MODEL_PATH', 'MATCH_TOPK',
+                    'EXPERIMENT_VERSION', 'TRAINING_RECIPE'):
             env.pop(key, None)
         env.update(extra)
         ran = subprocess.run(

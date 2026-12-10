@@ -62,3 +62,5 @@ INIT_CHECKPOINT=/path/to/source.pt SPLIT_DIR=/path/to/splits \
 RESUME_CHECKPOINT=/path/to/this_run/checkpoint_last.pt \
   bash train/train_block_amend_fgrg_latecond.sh resume
 ```
+
+v4.2 是这次候选的从头训练名，不是另一个网络。top-k 固定为 2，temperature 仍是 0.1。三个数据集沿用已有 v2 划分，队列是 `train/queue_fgrg_v4.2.sh`。它不挑选旧权重，也不跑 Official Test。

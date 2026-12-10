@@ -73,6 +73,10 @@ export PYTHONUNBUFFERED=1
 
 SAVE_ROOT="${SAVE_ROOT:-/root/data/experiments/TTSR-lowlight-block-amend}"
 RUN_NAME="${RUN_NAME:-csfi_fgrg_mgain_topk_v3_latecond_lolv2_$(date +%Y%m%d_%H%M%S)}"
+# Defaults stay k=4 / v3_latecond. The v4.2 queue sets these explicitly.
+MATCH_TOPK="${MATCH_TOPK:-4}"
+EXPERIMENT_VERSION="${EXPERIMENT_VERSION:-v3_latecond}"
+TRAINING_RECIPE="${TRAINING_RECIPE:-fgrg_latecond_fresh_v1}"
 # Fresh defaults. They are not applied to resume or val unless the caller set
 # the same variable before this script started.
 FRESH_DATA="${DATA:-/root/data/datasets/lol-v2-real}"
@@ -93,14 +97,14 @@ FRESH=(
     --gain_estimator multiscale_spatial_v1
     --gain_grid_policy scaled_budget_v1
     --matching_mode topk_soft
-    --match_topk 4
+    --match_topk "$MATCH_TOPK"
     --match_temperature 0.1
     --match_query_chunk_size 128
     --match_transfer_recompute true
     --msgrad_w 0.1
     --loss_recipe l1_msssim_signed_grad2scale_v1
-    --experiment_version v3_latecond
-    --training_recipe fgrg_latecond_fresh_v1
+    --experiment_version "$EXPERIMENT_VERSION"
+    --training_recipe "$TRAINING_RECIPE"
     --dataset_dir "$FRESH_DATA"
     --train_ref_subdir "$FRESH_TRAIN_REF"
     --test_ref_subdir "$FRESH_TEST_REF"
